@@ -63,8 +63,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             UltronApp(
                 context = this,
                 onSpeak = { text ->
-                    UltronVoice.speak(this, text) {
-                        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ultron_reply")
+                    UltronVoice.speak(this, text) { message ->
+                        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
                     }
                 }
             )
