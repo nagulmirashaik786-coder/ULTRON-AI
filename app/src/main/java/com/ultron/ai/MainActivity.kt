@@ -1,5 +1,6 @@
 package com.ultron.ai
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -15,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,26 +33,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val Void = Color(0xFF030305)
-private val Panel = Color(0xFF10141B)
-private val NeonRed = Color(0xFFFF1735)
-private val Ice = Color(0xFFEAF2FA)
-private val Steel = Color(0xFF8493A5)
-private val Cyan = Color(0xFF57D7E8)
+private val Void = Color(0xFF050507)
+private val Panel = Color(0xFF111116)
+private val Panel2 = Color(0xFF1A1015)
+private val Red = Color(0xFFFF2038)
+private val RedDim = Color(0xFF8D1425)
+private val White = Color(0xFFF5F3F4)
+private val Muted = Color(0xFF9B9298)
+private val Cyan = Color(0xFF65DCE8)
+private val Green = Color(0xFF5FE0A0)
+
+data class UltronTask(val id: Long, val title: String, val done: Boolean = false)
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
-        setContent { UltronScreen { text -> tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ultron_reply") } }
+        setContent {
+            UltronApp(
+                context = this,
+                onSpeak = { text -> tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ultron_reply") }
+            )
+        }
     }
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) tts?.language = Locale("en", "IN")
@@ -59,167 +71,271 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 }
 
 @Composable
-private fun UltronScreen(onSpeak: (String) -> Unit) {
-    var heardText by remember { mutableStateOf("ALL SYSTEMS NOMINAL") }
-    var listening by remember { mutableStateOf(false) }
-    var activeTab by remember { mutableStateOf("HOME") }
-    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        listening = false
-        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!spoken.isNullOrBlank()) { heardText = spoken.uppercase(Locale.getDefault()); onSpeak("You said: $spoken") }
+private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
+    val prefs = remember { context.getSharedPreferences("ultron_core", Context.MODE_PRIVATE) }
+    val tasks = remember {
+        mutableStateListOf<UltronTask>().apply {
+            prefs.getStringSet("tasks", emptySet()).orEmpty().forEach { row ->
+                val p = row.split("::", limit = 3)
+                if (p.size == 3) add(UltronTask(p[0].toLongOrNull() ?: System.nanoTime(), p[2], p[1] == "1"))
+            }
+        }
     }
-    MaterialTheme(colorScheme = darkColorScheme(primary = NeonRed, background = Void, surface = Panel, onBackground = Ice, onSurface = Ice)) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF111722), Void, Color(0xFF090B10))))) {
+    val lessons = remember {
+        mutableStateListOf<String>().apply { addAll(prefs.getStringSet("lessons", emptySet()).orEmpty().sorted()) }
+    }
+    var command by remember { mutableStateOf("") }
+    var tab by remember { mutableStateOf("CORE") }
+    var heard by remember { mutableStateOf("AWAITING YOUR COMMAND") }
+    var listening by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        listening = false
+        val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!phrase.isNullOrBlank()) { command = phrase; heard = "VOICE COMMAND RECEIVED"; onSpeak("Command received") }
+    }
+    fun persistTasks() {
+        prefs.edit().putStringSet("tasks", tasks.map { "${it.id}::${if (it.done) 1 else 0}::${it.title}" }.toSet()).apply()
+    }
+    fun addTask(text: String) {
+        if (text.isNotBlank()) {
+            tasks.add(0, UltronTask(System.currentTimeMillis(), text.trim()))
+            persistTasks()
+            command = ""
+            heard = "TASK ADDED TO LOCAL QUEUE"
+        }
+    }
+    fun addLesson(text: String) {
+        if (text.isNotBlank()) {
+            lessons.add(0, text.trim().take(160))
+            prefs.edit().putStringSet("lessons", lessons.toSet()).apply()
+            command = ""
+            heard = "LESSON SAVED TO LOCAL MEMORY"
+        }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(primary = Red, background = Void, surface = Panel, onBackground = White, onSurface = White)) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF210A10), Void, Color(0xFF09090C))))) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 104.dp),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 108.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("ULTRON", color = Ice, fontSize = 29.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                            Text("AUTONOMOUS COMMAND INTELLIGENCE", color = Steel, fontSize = 9.sp, letterSpacing = 2.sp)
+                            Text("ULTRON", color = White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+                            Text("PERSONAL INTELLIGENCE SYSTEM  /  01", color = Muted, fontSize = 8.sp, letterSpacing = 1.5.sp)
                         }
-                        Row(Modifier.clip(RoundedCornerShape(30.dp)).background(Color(0xFF18231F)).border(1.dp, Color(0xFF285D48), RoundedCornerShape(30.dp)).padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(7.dp).background(Color(0xFF4BEB9A), CircleShape))
-                            Spacer(Modifier.width(6.dp))
-                            Text("ONLINE", color = Color(0xFF7EF0B4), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        }
+                        StatusPill("CORE ONLINE", Green)
                     }
                 }
                 item {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        HudCore(listening) {
+                        RoboticCore(listening) {
                             listening = true
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
                                 putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to ULTRON")
                             }
-                            try { speechLauncher.launch(intent) } catch (_: Exception) {
+                            try { launcher.launch(intent) } catch (_: Exception) {
                                 listening = false
-                                heardText = "VOICE SERVICE UNAVAILABLE"
+                                heard = "VOICE RECOGNITION NOT AVAILABLE"
                             }
                         }
                     }
                 }
                 item {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (listening) "VOICE CHANNEL ACTIVE" else heardText.take(72), color = if (listening) NeonRed else Steel, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, textAlign = TextAlign.Center)
-                        Text("VOICE LINK  /  TAP CORE TO ACTIVATE", color = Steel.copy(alpha = 0.65f), fontSize = 9.sp, letterSpacing = 1.6.sp)
+                        Text(if (listening) "LISTENING..." else heard, color = if (listening) Red else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Text("TAP THE CORE TO SPEAK", color = Muted.copy(alpha = .65f), fontSize = 8.sp, letterSpacing = 1.6.sp)
                     }
                 }
+                item { SectionHeading("COMMAND DECK", "01  /  04") }
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("TACTICAL CONTROL GRID", color = Ice, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text("01 / 04", color = NeonRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                            HudTile("AI ASSISTANT", "Talk • Ask • Create", Icons.Default.AutoAwesome, Modifier.weight(1f)) { activeTab = "AI" }
-                            HudTile("CREATOR STUDIO", "Shorts • Long videos", Icons.Default.VideoLibrary, Modifier.weight(1f)) { activeTab = "STUDIO" }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                            HudTile("CHANNEL CONTROL", "YouTube • Instagram", Icons.Default.YouTube, Modifier.weight(1f)) { activeTab = "CHANNELS" }
-                            HudTile("SYSTEM SETTINGS", "Voice • Permissions", Icons.Default.Tune, Modifier.weight(1f)) { activeTab = "SETTINGS" }
-                        }
-                    }
-                }
-                item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF281018), Color(0xFF151922)))).border(1.dp, Color(0xFFB90920).copy(alpha = 0.55f), RoundedCornerShape(16.dp)).padding(16.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF281018), Color(0xFF111116)))).border(1.dp, RedDim.copy(alpha = .8f), RoundedCornerShape(18.dp)).padding(15.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.GraphicEq, null, tint = NeonRed, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Terminal, null, tint = Red, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("SYSTEM ACTIVITY", color = Ice, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text("COMMAND INPUT", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                         }
-                        Spacer(Modifier.height(9.dp))
-                        Text(
-                            when (activeTab) {
-                                "AI" -> "AI ASSISTANT MODULE SELECTED"
-                                "STUDIO" -> "CREATOR STUDIO MODULE SELECTED"
-                                "CHANNELS" -> "CHANNEL CONTROL MODULE SELECTED"
-                                "SETTINGS" -> "SYSTEM SETTINGS MODULE SELECTED"
-                                else -> "STANDING BY FOR AUTHORIZED COMMAND."
-                            },
-                            color = Steel, fontSize = 11.sp, letterSpacing = 0.7.sp
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = command, onValueChange = { command = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Add a task or record a lesson...", color = Muted, fontSize = 12.sp) },
+                            singleLine = false, minLines = 1, maxLines = 3,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF49313A),
+                                focusedTextColor = White, unfocusedTextColor = White,
+                                cursorColor = Red, focusedContainerColor = Void.copy(alpha = .7f),
+                                unfocusedContainerColor = Void.copy(alpha = .7f)
+                            )
                         )
+                        Spacer(Modifier.height(9.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { addTask(command) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Red), shape = RoundedCornerShape(10.dp)) {
+                                Icon(Icons.Default.AddTask, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("ADD TASK", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(onClick = { addLesson(command) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, RedDim)) {
+                                Icon(Icons.Default.Lightbulb, null, tint = Red, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("SAVE LESSON", color = White, fontSize = 10.sp)
+                            }
+                        }
                     }
                 }
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("ULTRON SENTINEL CORE  /  PROTOTYPE 01", color = Steel.copy(alpha = 0.65f), fontSize = 9.sp, letterSpacing = 1.3.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text("V 1.0.0", color = NeonRed.copy(alpha = 0.8f), fontSize = 9.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MetricCard("TASKS", tasks.size.toString(), "LOCAL QUEUE", Modifier.weight(1f))
+                        MetricCard("COMPLETED", tasks.count { it.done }.toString(), "MARKED DONE", Modifier.weight(1f))
+                        MetricCard("LESSONS", lessons.size.toString(), "SAVED NOTES", Modifier.weight(1f))
                     }
+                }
+                item { SectionHeading(if (tab == "MEMORY") "LEARNING MEMORY" else if (tab == "TASKS") "MISSION QUEUE" else "SYSTEM MODULES", "LIVE") }
+                if (tab == "MEMORY") {
+                    if (lessons.isEmpty()) item { EmptyPanel("NO LESSONS RECORDED", "When a mistake happens, record the cause and the prevention rule here.") }
+                    items(lessons.take(20)) { lesson ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).border(1.dp, Color(0xFF39212A), RoundedCornerShape(12.dp)).padding(13.dp), verticalAlignment = Alignment.Top) {
+                            Icon(Icons.Default.Psychology, null, tint = Red, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Text(lesson, color = White, fontSize = 11.sp)
+                        }
+                    }
+                } else if (tab == "TASKS") {
+                    if (tasks.isEmpty()) item { EmptyPanel("QUEUE IS CLEAR", "Add your first mission using the command input above.") }
+                    items(tasks, key = { it.id }) { task ->
+                        TaskRow(task, onToggle = {
+                            val index = tasks.indexOfFirst { it.id == task.id }
+                            if (index >= 0) tasks[index] = task.copy(done = !task.done)
+                            persistTasks()
+                        })
+                    }
+                } else {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ModuleTile("AI THINKING CORE", "Reasoning engine connection point", Icons.Default.AutoAwesome) { heard = "AI CORE IS A PLANNED MODULE" }
+                            ModuleTile("CREATOR STUDIO", "Scripts, shorts and video workflows", Icons.Default.Movie) { heard = "CREATOR STUDIO SELECTED" }
+                            ModuleTile("CHANNEL COMMAND", "Manage channels after account authorization", Icons.Default.VideoLibrary) { heard = "CHANNEL CONTROL SELECTED" }
+                            ModuleTile("AUTOMATION ENGINE", "Task orchestration and scheduled jobs", Icons.Default.AccountTree) { heard = "AUTOMATION ENGINE SELECTED" }
+                        }
+                    }
+                }
+                item {
+                    Text("LOCAL PROTOTYPE  •  NO CLOUD AI CONNECTED  •  USER CONTROLLED", color = Muted.copy(alpha = .65f), fontSize = 8.sp, letterSpacing = 1.sp)
                 }
             }
             Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xF20A0D12)).border(1.dp, Color(0xFF252C37)).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 10.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xF20A090D)).border(1.dp, Color(0xFF38202A)).navigationBarsPadding().padding(horizontal = 5.dp, vertical = 9.dp),
                 horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically
             ) {
-                BottomItem("HOME", activeTab == "HOME", Icons.Default.SmartToy) { activeTab = "HOME" }
-                BottomItem("AI", activeTab == "AI", Icons.Default.AutoAwesome) { activeTab = "AI" }
-                BottomItem("STUDIO", activeTab == "STUDIO", Icons.Default.PlayArrow) { activeTab = "STUDIO" }
-                BottomItem("CHANNELS", activeTab == "CHANNELS", Icons.Default.YouTube) { activeTab = "CHANNELS" }
-                BottomItem("SETTINGS", activeTab == "SETTINGS", Icons.Default.Settings) { activeTab = "SETTINGS" }
+                NavItem("CORE", tab == "CORE", Icons.Default.Bolt) { tab = "CORE" }
+                NavItem("TASKS", tab == "TASKS", Icons.Default.Checklist) { tab = "TASKS" }
+                NavItem("MEMORY", tab == "MEMORY", Icons.Default.Psychology) { tab = "MEMORY" }
+                NavItem("STUDIO", tab == "STUDIO", Icons.Default.Movie) { tab = "CORE"; heard = "CREATOR STUDIO IS A PLANNED MODULE" }
+                NavItem("SYSTEM", tab == "SYSTEM", Icons.Default.Settings) { tab = "CORE"; heard = "SYSTEM SETTINGS MODULE IS PLANNED" }
             }
         }
     }
 }
 
 @Composable
-private fun HudCore(listening: Boolean, onClick: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "corePulse")
-    val pulse by transition.animateFloat(0.88f, 1.06f, infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
-    Box(Modifier.size(258.dp).clickable { onClick() }, contentAlignment = Alignment.Center) {
+private fun RoboticCore(listening: Boolean, onClick: () -> Unit) {
+    val infinite = rememberInfiniteTransition(label = "ultron")
+    val pulse by infinite.animateFloat(.94f, 1.04f, infiniteRepeatable(tween(1250, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
+    val rotation by infinite.animateFloat(0f, 360f, infiniteRepeatable(tween(18000, easing = LinearEasing)), label = "rotation")
+    Box(Modifier.size(276.dp).clickable { onClick() }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val c = center
-            val r = size.minDimension * 0.43f
-            drawCircle(NeonRed.copy(alpha = 0.05f), radius = r * 1.22f)
-            drawCircle(NeonRed.copy(alpha = 0.13f), radius = r, style = Stroke(1.2.dp.toPx()))
-            drawArc(NeonRed, 205f, 130f, false, Offset(c.x-r, c.y-r), androidx.compose.ui.geometry.Size(r*2, r*2), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-            drawArc(Cyan.copy(alpha = 0.8f), 25f, 72f, false, Offset(c.x-r*0.88f, c.y-r*0.88f), androidx.compose.ui.geometry.Size(r*1.76f, r*1.76f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-            drawCircle(NeonRed.copy(alpha = 0.4f), radius = r*0.69f, style = Stroke(1.dp.toPx()))
-            for (i in 0 until 48) {
-                val a = Math.toRadians(i * 7.5)
-                val inner = r * 1.05f
-                val outer = if (i % 4 == 0) r * 1.15f else r * 1.09f
+            val r = size.minDimension * .42f
+            drawCircle(Red.copy(alpha = .055f), radius = r * 1.22f)
+            drawCircle(Red.copy(alpha = .14f), radius = r, style = Stroke(1.2.dp.toPx()))
+            drawArc(Red, rotation, 118f, false, Offset(c.x-r, c.y-r), androidx.compose.ui.geometry.Size(r*2, r*2), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+            drawArc(Cyan.copy(alpha = .8f), 180f-rotation*.7f, 58f, false, Offset(c.x-r*.88f, c.y-r*.88f), androidx.compose.ui.geometry.Size(r*1.76f, r*1.76f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+            drawCircle(Red.copy(alpha = .32f), radius = r*.68f, style = Stroke(1.dp.toPx()))
+            for (i in 0 until 64) {
+                val a = Math.toRadians(i * 5.625 + rotation * .12)
+                val inner = r * 1.04f
+                val outer = if (i % 4 == 0) r * 1.16f else r * 1.095f
                 val p1 = Offset(c.x + cos(a).toFloat()*inner, c.y + sin(a).toFloat()*inner)
                 val p2 = Offset(c.x + cos(a).toFloat()*outer, c.y + sin(a).toFloat()*outer)
-                drawLine(if (i % 4 == 0) NeonRed else Steel.copy(alpha = 0.55f), p1, p2, if (i % 4 == 0) 2.dp.toPx() else 1.dp.toPx())
+                drawLine(if (i % 4 == 0) Red else Muted.copy(alpha = .5f), p1, p2, if (i % 4 == 0) 2.dp.toPx() else 1.dp.toPx())
+            }
+            for (i in 0 until 4) {
+                val a = Math.toRadians(i * 90.0 + rotation)
+                val x = c.x + cos(a).toFloat()*r*.76f
+                val y = c.y + sin(a).toFloat()*r*.76f
+                drawCircle(Red.copy(alpha = .8f), radius = 3.dp.toPx(), center = Offset(x,y))
             }
         }
-        Box(Modifier.size((146 * pulse).dp).shadow(22.dp, CircleShape).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFFFF6A76), Color(0xFF9E1025), Color(0xFF310912), Color(0xFF100D13)))).border(2.dp, NeonRed.copy(alpha = 0.8f), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size((154*pulse).dp).shadow(28.dp, CircleShape).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFFFF6B76), Color(0xFFD21C37), Color(0xFF5B0C1B), Color(0xFF10090E)))).border(2.dp, Red.copy(alpha = .9f), CircleShape), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.Mic, "Speak to ULTRON", tint = Ice, modifier = Modifier.size(39.dp))
-                Spacer(Modifier.height(4.dp))
-                Text(if (listening) "LISTENING" else "ULTRON", color = Ice, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                Text("CORE", color = Ice.copy(alpha = 0.7f), fontSize = 8.sp, letterSpacing = 3.sp)
+                Icon(Icons.Default.Memory, null, tint = White, modifier = Modifier.size(43.dp))
+                Spacer(Modifier.height(5.dp))
+                Text(if (listening) "LISTENING" else "ULTRON", color = White, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text("COMMAND CORE", color = White.copy(alpha = .75f), fontSize = 7.sp, letterSpacing = 2.sp)
             }
         }
     }
 }
 
 @Composable
-private fun HudTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF1B222D), Color(0xFF0D1118)))).border(1.dp, Color(0xFF303A48), RoundedCornerShape(15.dp)).clickable { onClick() }.padding(14.dp)) {
-        Icon(icon, null, tint = NeonRed, modifier = Modifier.size(23.dp))
-        Spacer(Modifier.height(13.dp))
-        Text(title, color = Ice, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
-        Spacer(Modifier.height(4.dp))
-        Text(subtitle, color = Steel, fontSize = 9.sp)
+private fun StatusPill(text: String, color: Color) {
+    Row(Modifier.clip(CircleShape).background(color.copy(alpha = .10f)).border(1.dp, color.copy(alpha = .4f), CircleShape).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(6.dp).background(color, CircleShape)); Spacer(Modifier.width(6.dp))
+        Text(text, color = color, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
     }
 }
-
 @Composable
-private fun BottomItem(label: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable { onClick() }.padding(horizontal = 7.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, label, tint = if (selected) NeonRed else Steel, modifier = Modifier.size(19.dp))
+private fun SectionHeading(title: String, tag: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(3.dp).height(15.dp).background(Red, RoundedCornerShape(2.dp)))
+        Spacer(Modifier.width(8.dp))
+        Text(title, color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Spacer(Modifier.weight(1f))
+        Text(tag, color = Red, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    }
+}
+@Composable
+private fun MetricCard(label: String, value: String, foot: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(13.dp)).background(Panel).border(1.dp, Color(0xFF39212A), RoundedCornerShape(13.dp)).padding(11.dp)) {
+        Text(label, color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
+        Text(value, color = White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+        Text(foot, color = Red, fontSize = 7.sp, letterSpacing = .5.sp)
+    }
+}
+@Composable
+private fun TaskRow(task: UltronTask, onToggle: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).border(1.dp, if (task.done) Green.copy(alpha = .35f) else Color(0xFF39212A), RoundedCornerShape(12.dp)).clickable { onToggle() }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (task.done) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (task.done) Green else Red, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(task.title, color = if (task.done) Muted else White, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(if (task.done) "DONE" else "OPEN", color = if (task.done) Green else Red, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+    }
+}
+@Composable
+private fun EmptyPanel(title: String, body: String) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).border(1.dp, Color(0xFF39212A), RoundedCornerShape(14.dp)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Default.Inbox, null, tint = Red, modifier = Modifier.size(25.dp))
+        Spacer(Modifier.height(8.dp)); Text(title, color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp)); Text(body, color = Muted, fontSize = 10.sp)
+    }
+}
+@Composable
+private fun ModuleTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Brush.horizontalGradient(listOf(Panel2, Panel))).border(1.dp, Color(0xFF39212A), RoundedCornerShape(13.dp)).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Red.copy(alpha = .12f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Red, modifier = Modifier.size(20.dp)) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+            Text(subtitle, color = Muted, fontSize = 9.sp)
+        }
+        Icon(Icons.Default.ChevronRight, null, tint = Red)
+    }
+}
+@Composable
+private fun NavItem(label: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Column(Modifier.clip(RoundedCornerShape(9.dp)).clickable { onClick() }.padding(horizontal = 8.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, null, tint = if (selected) Red else Muted, modifier = Modifier.size(19.dp))
         Spacer(Modifier.height(3.dp))
-        Text(label, color = if (selected) Ice else Steel, fontSize = 7.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, letterSpacing = 0.3.sp)
+        Text(label, color = if (selected) White else Muted, fontSize = 7.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, letterSpacing = .4.sp)
     }
 }
