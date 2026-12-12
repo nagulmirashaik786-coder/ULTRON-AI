@@ -23,23 +23,35 @@ object UltronVoice {
     private val main = Handler(Looper.getMainLooper())
 
     fun saveConfig(context: Context, apiKey: String, voiceId: String) {
-        require(apiKey.isNotBlank()) { "Enter your ElevenLabs API key." }
-        require(voiceId.isNotBlank()) { "Enter your ElevenLabs voice ID." }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("voice_id", voiceId.trim()).apply()
+        val cleanKey = apiKey.trim()
+        val cleanVoiceId = voiceId.trim()
+        require(cleanKey.isNotBlank()) { "Enter your ElevenLabs API key." }
+        require(cleanVoiceId.isNotBlank()) { "Enter your ElevenLabs voice ID." }
+        require(!cleanKey.startsWith("gsk_", ignoreCase = true)) {
+            "This is a Groq API key. Groq is for ULTRON chat; voice generation requires a separate ElevenLabs API key."
+        }
+        require(!cleanKey.contains(" ")) { "The ElevenLabs API key must not contain spaces." }
+
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        val encrypted = cipher.doFinal(apiKey.trim().toByteArray(Charsets.UTF_8))
+        val encrypted = cipher.doFinal(cleanKey.toByteArray(Charsets.UTF_8))
         val packed = cipher.iv + encrypted
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("api_key", Base64.encodeToString(packed, Base64.NO_WRAP)).apply()
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("voice_id", cleanVoiceId)
+            .putString("api_key", Base64.encodeToString(packed, Base64.NO_WRAP))
+            .commit()
+        check(saved) { "Android could not write the encrypted voice settings. Check device storage and try again." }
+        check(readKey(context).isNotBlank()) { "Voice key was written but could not be verified after saving." }
     }
 
     fun speak(context: Context, text: String, onError: (String) -> Unit = {}) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val voiceId = prefs.getString("voice_id", OFFICIAL_VOICE_ID).orEmpty()
         val key = readKey(context)
-        if (voiceId.isBlank() || key.isBlank()) { main.post { onError(if (key.isBlank()) "ElevenLabs key missing. Open AI Settings and save your ElevenLabs API key." else "ULTRON voice ID is empty.") }; return }
+        if (voiceId.isBlank() || key.isBlank()) {
+            main.post { onError(if (key.isBlank()) "ElevenLabs key missing. Open AI Settings and save your ElevenLabs API key." else "ULTRON voice ID is empty.") }
+            return
+        }
         Thread {
             var audioFile: File? = null
             try {
@@ -62,9 +74,10 @@ object UltronVoice {
                             .put("style", 0.30)
                             .put("use_speaker_boost", true))
                     connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                    if (connection.responseCode !in 200..299) {
+                    val code = connection.responseCode
+                    if (code !in 200..299) {
                         val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                        throw IllegalStateException("ElevenLabs HTTP " + connection.responseCode + ": " + detail.take(180))
+                        throw IllegalStateException("ElevenLabs HTTP $code: ${detail.take(220)}")
                     }
                     audioFile = File.createTempFile("ultron_voice_", ".mp3", context.cacheDir)
                     connection.inputStream.use { input ->
@@ -78,9 +91,16 @@ object UltronVoice {
                         player.setDataSource(file.absolutePath)
                         player.setOnPreparedListener { it.start() }
                         player.setOnCompletionListener { it.release(); file.delete() }
-                        player.setOnErrorListener { mp, _, extra -> mp.release(); file.delete(); onError("ULTRON audio playback failed (error $extra)."); true }
+                        player.setOnErrorListener { mp, _, extra ->
+                            mp.release(); file.delete()
+                            onError("ULTRON audio playback failed (error $extra).")
+                            true
+                        }
                         player.prepareAsync()
-                    } catch (e: Exception) { file.delete(); onError("ULTRON audio playback failed: ${e.message ?: "unknown error"}") }
+                    } catch (e: Exception) {
+                        file.delete()
+                        onError("ULTRON audio playback failed: ${e.message ?: "unknown error"}")
+                    }
                 }
             } catch (e: Exception) {
                 audioFile?.delete()
