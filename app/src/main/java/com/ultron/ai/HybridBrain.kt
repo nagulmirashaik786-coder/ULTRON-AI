@@ -221,7 +221,7 @@ fun HybridBrainPanel(context: Context, onSpeak: (String) -> Unit) {
     var model by remember { mutableStateOf("openai/gpt-oss-120b") }
     var apiKey by remember { mutableStateOf("") }
     var elevenKey by remember { mutableStateOf("") }
-    var voiceId by remember { mutableStateOf("") }
+    var voiceId by remember { mutableStateOf(UltronVoice.OFFICIAL_VOICE_ID) }
     var status by remember { mutableStateOf("LOCAL CORE READY") }
     var busy by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
