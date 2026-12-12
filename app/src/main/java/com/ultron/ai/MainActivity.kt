@@ -38,9 +38,9 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val Void = Color(0xFF050609)
+private val Void = Color(0xFF030305)
 private val Panel = Color(0xFF10141B)
-private val NeonRed = Color(0xFFFF2638)
+private val NeonRed = Color(0xFFFF1735)
 private val Ice = Color(0xFFEAF2FA)
 private val Steel = Color(0xFF8493A5)
 private val Cyan = Color(0xFF57D7E8)
@@ -79,7 +79,7 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("ULTRON", color = Ice, fontSize = 29.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                            Text("PERSONAL INTELLIGENCE SYSTEM", color = Steel, fontSize = 9.sp, letterSpacing = 2.sp)
+                            Text("AUTONOMOUS COMMAND INTELLIGENCE", color = Steel, fontSize = 9.sp, letterSpacing = 2.sp)
                         }
                         Row(Modifier.clip(RoundedCornerShape(30.dp)).background(Color(0xFF18231F)).border(1.dp, Color(0xFF285D48), RoundedCornerShape(30.dp)).padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(7.dp).background(Color(0xFF4BEB9A), CircleShape))
@@ -107,12 +107,12 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
                 item {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (listening) "VOICE CHANNEL ACTIVE" else heardText.take(72), color = if (listening) NeonRed else Steel, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, textAlign = TextAlign.Center)
-                        Text("TAP THE CORE TO SPEAK", color = Steel.copy(alpha = 0.65f), fontSize = 9.sp, letterSpacing = 1.6.sp)
+                        Text("VOICE LINK  /  TAP CORE TO ACTIVATE", color = Steel.copy(alpha = 0.65f), fontSize = 9.sp, letterSpacing = 1.6.sp)
                     }
                 }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("COMMAND DECK", color = Ice, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text("TACTICAL CONTROL GRID", color = Ice, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Spacer(Modifier.weight(1f))
                         Text("01 / 04", color = NeonRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
@@ -143,7 +143,7 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
                                 "STUDIO" -> "CREATOR STUDIO MODULE SELECTED"
                                 "CHANNELS" -> "CHANNEL CONTROL MODULE SELECTED"
                                 "SETTINGS" -> "SYSTEM SETTINGS MODULE SELECTED"
-                                else -> "AWAITING YOUR COMMAND, BOSS."
+                                else -> "STANDING BY FOR AUTHORIZED COMMAND."
                             },
                             color = Steel, fontSize = 11.sp, letterSpacing = 0.7.sp
                         )
@@ -151,7 +151,7 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
                 }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("ULTRON CORE  /  BUILD 01", color = Steel.copy(alpha = 0.65f), fontSize = 9.sp, letterSpacing = 1.3.sp)
+                        Text("ULTRON SENTINEL CORE  /  PROTOTYPE 01", color = Steel.copy(alpha = 0.65f), fontSize = 9.sp, letterSpacing = 1.3.sp)
                         Spacer(Modifier.weight(1f))
                         Text("V 1.0.0", color = NeonRed.copy(alpha = 0.8f), fontSize = 9.sp)
                     }
