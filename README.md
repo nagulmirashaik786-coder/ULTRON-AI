@@ -46,3 +46,11 @@ Build a capable assistant that helps its owner plan and execute useful work, coo
 
 ## Build
 The GitHub Actions workflow builds a debug APK. A successful build is not proof that every planned feature is implemented.
+
+
+## Natural voice engine
+- Optional ElevenLabs text-to-speech integration for natural, expressive speech.
+- Configure an ElevenLabs API key and voice ID in AI Settings; the key is encrypted at rest with Android Keystore AES-GCM.
+- Speech uses the Eleven v3 model. If settings are absent or the network/API fails, ULTRON falls back to Android's built-in speech engine.
+- Select an original voice available to your account; this does not clone or impersonate a film actor.
+- ElevenLabs usage is metered and plan-dependent. Check your account quota and terms before regular use.
