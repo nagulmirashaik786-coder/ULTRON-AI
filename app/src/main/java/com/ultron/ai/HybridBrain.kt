@@ -218,6 +218,8 @@ fun HybridBrainPanel(context: Context, onSpeak: (String) -> Unit) {
     var endpoint by remember { mutableStateOf("https://api.groq.com/openai/v1/chat/completions") }
     var model by remember { mutableStateOf("llama-3.3-70b-versatile") }
     var apiKey by remember { mutableStateOf("") }
+    var elevenKey by remember { mutableStateOf("") }
+    var voiceId by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("LOCAL CORE READY") }
     var busy by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -259,6 +261,20 @@ fun HybridBrainPanel(context: Context, onSpeak: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF2038))
             ) { Text("SAVE SECURE PROVIDER SETTINGS") }
+            Divider(color = Color(0xFF49313A))
+            Text("ULTRON NATURAL MALE VOICE • ELEVENLABS", color = Color(0xFFFF6475), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(value = elevenKey, onValueChange = { elevenKey = it }, label = { Text("ElevenLabs API key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(value = voiceId, onValueChange = { voiceId = it }, label = { Text("ElevenLabs voice ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Button(onClick = {
+                try {
+                    UltronVoice.saveConfig(context, elevenKey, voiceId)
+                    elevenKey = ""
+                    status = "NATURAL VOICE SETTINGS SAVED"
+                } catch (e: Exception) { status = e.message ?: "Could not save voice settings" }
+            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8D1425))) {
+                Text("SAVE ULTRON VOICE")
+            }
+            Text("Choose a male voice from your ElevenLabs account and paste its voice ID. API key is encrypted on this device. Usage limits depend on your plan.", color = Color(0xFF9B9298), fontSize = 9.sp)
             Text("Use a provider key you control. Never share it. Provider usage may have separate limits or charges.", color = Color(0xFF9B9298), fontSize = 9.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
