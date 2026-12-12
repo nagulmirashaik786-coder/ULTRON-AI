@@ -99,8 +99,68 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     var languageMenuExpanded by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         listening = false
-        val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!phrase.isNullOrBlank()) { command = phrase; heard = "VOICE COMMAND RECEIVED"; onSpeak("Command received") }
+        val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (!phrase.isNullOrBlank()) {
+            command = phrase
+            heard = "PROCESSING VOICE COMMAND"
+            val normalized = phrase.lowercase(Locale.ROOT)
+            when {
+                normalized.startsWith("add task") || normalized.startsWith("create task") -> {
+                    val title = phrase.substringAfter("task", "").trim().trimStart(':', '-', ' ')
+                    if (title.isNotBlank()) {
+                        addTask(title)
+                        onSpeak("Task added: $title")
+                    } else onSpeak("Please say add task, followed by the task name.")
+                }
+                normalized.startsWith("complete task") || normalized.startsWith("finish task") -> {
+                    val number = Regex("\\d+").find(phrase)?.value?.toIntOrNull()
+                    val index = number?.minus(1)
+                    if (index != null && index in tasks.indices) {
+                        val task = tasks[index]
+                        tasks[index] = task.copy(done = true)
+                        persistTasks()
+                        onSpeak("Completed task: ${task.title}")
+                        heard = "TASK MARKED COMPLETE"
+                    } else onSpeak("Please say the task number, for example, complete task 2.")
+                }
+                normalized.startsWith("delete task") || normalized.startsWith("remove task") -> {
+                    val number = Regex("\\d+").find(phrase)?.value?.toIntOrNull()
+                    val index = number?.minus(1)
+                    if (index != null && index in tasks.indices) {
+                        val removed = tasks.removeAt(index)
+                        persistTasks()
+                        onSpeak("Deleted task: ${removed.title}")
+                        heard = "TASK DELETED"
+                    } else onSpeak("Please say the task number to delete.")
+                }
+                normalized.contains("show tasks") || normalized.contains("list tasks") || normalized == "my tasks" -> {
+                    val open = tasks.filterNot { it.done }
+                    val summary = if (open.isEmpty()) "You have no pending tasks."
+                        else "You have ${open.size} pending tasks. " + open.take(8).mapIndexed { i, t -> "Task ${tasks.indexOf(t) + 1}: ${t.title}" }.joinToString(". ")
+                    heard = "TASK LIST READ"
+                    onSpeak(summary)
+                }
+                normalized.contains("clear completed tasks") -> {
+                    val before = tasks.size
+                    tasks.removeAll { it.done }
+                    persistTasks()
+                    val count = before - tasks.size
+                    heard = "COMPLETED TASKS CLEARED"
+                    onSpeak("Removed $count completed tasks.")
+                }
+                else -> {
+                    heard = "ULTRON IS THINKING"
+                    val history = HybridBrain.savedHistory(context)
+                    HybridBrain.ask(context, phrase, history) { answer, mode ->
+                        HybridBrain.saveVoiceExchange(context, phrase, answer, mode)
+                        heard = answer.take(100)
+                        onSpeak(answer)
+                    }
+                }
+            }
+        } else {
+            heard = "NO SPEECH DETECTED"
+        }
     }
     fun persistTasks() {
         prefs.edit().putStringSet("tasks", tasks.map { "${it.id}::${if (it.done) 1 else 0}::${it.title}" }.toSet()).apply()
