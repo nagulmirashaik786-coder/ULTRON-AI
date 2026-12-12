@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) tts?.language = Locale("en", "IN")
     }
-    override fun onDestroy() { tts?.shutdown(); super.onDestroy() }
+    override fun onDestroy() { UltronVoice.stop(); tts?.shutdown(); super.onDestroy() }
 }
 
 @Composable
@@ -141,6 +141,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                 item {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         RoboticCore(listening) {
+                            UltronVoice.stop()
                             listening = true
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
