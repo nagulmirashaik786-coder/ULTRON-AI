@@ -1,3 +1,45 @@
-# ULTRON-AI
-1. Android app dashboard (red and black ULTRON theme). 2. Voice recognition and Text-to-Speech. 3. AI assistant integration structure. 4. YouTube channel management. 5. Video creation and approval workflow. 6. GitHub Actions – cloud APK build. 7. Setup instructions for installing it on your OnePlus 9.
-10.find mistakes correct them 10. daily self improvement 
+# ULTRON AI — Personal Command Intelligence
+
+ULTRON is a user-controlled Android personal AI assistant project.
+
+## Visual identity
+- Distinctive dark robotic interface: near-black surfaces, blood-red energy core, precision HUD markings, restrained cool-metal accents.
+- Mobile-first command centre with voice access, system activity, creator studio, channel control and settings.
+- Avoid generic dashboard templates; the interface should feel like a unique robotic command system.
+
+## Product mission
+Build a capable assistant that helps its owner plan and execute useful work, coordinate multiple tasks, create content, and explore legitimate income opportunities. The owner remains in control of accounts, money, publishing and consequential actions.
+
+## Continuous improvement loop
+1. Detect failures and capture useful diagnostics.
+2. Identify root causes rather than retrying blindly.
+3. Propose a fix and make a focused change.
+4. Run build/tests and verify the result.
+5. Record the lesson and add a regression test where practical.
+6. Review recurring failures and improve reliability.
+
+## Engineering principles
+- Modular architecture; separate UI, orchestration, memory, tools and integrations.
+- Use bounded concurrency, queues, cancellation, retries with backoff and clear task status rather than claiming unlimited parallelism.
+- Keep secrets out of source code; use secure storage and least-privilege permissions.
+- Use explicit user approval before publishing content, spending money, or taking consequential external actions.
+- Treat connected services' API quotas, Android background limits, device resources and network availability as real constraints.
+- Never claim a feature, self-learning capability or build is complete until implemented and tested.
+
+## Current prototype
+- Native Android app using Kotlin and Jetpack Compose.
+- Red robotic command interface and core interaction.
+- Basic Android speech recognition hand-off and text-to-speech response.
+- Creator/channel modules are UI placeholders, not yet connected to YouTube or Instagram.
+- Learning rules are currently project/engineering guidance; autonomous model training is not implemented.
+
+## Next milestones
+1. Refine the unique robotic interface and verify APK build.
+2. Add local task history and persistent user-approved memory.
+3. Add a reliable task queue and multi-task status centre.
+4. Add AI provider configuration and safe tool orchestration.
+5. Add creator workflows and platform OAuth integrations.
+6. Add income-support workflows with user approval and transparent results.
+
+## Build
+The GitHub Actions workflow builds a debug APK. A successful build is not proof that every planned feature is implemented.
