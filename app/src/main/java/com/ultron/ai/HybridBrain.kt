@@ -119,7 +119,7 @@ object HybridBrain {
                     val notes = prefs.getStringSet("brain_notes", emptySet()).orEmpty().toMutableSet()
                     notes.add(note.take(500))
                     prefs.edit().putStringSet("brain_notes", notes).apply()
-                    "Saved to this device's encrypted-app sandbox preferences. Say 'recall' to view your notes."
+                    "Saved on this device. Say 'recall' to view your notes."
                 }
             }
             else -> null
