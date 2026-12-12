@@ -94,6 +94,9 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     var tab by remember { mutableStateOf("CORE") }
     var heard by remember { mutableStateOf("AWAITING YOUR COMMAND") }
     var listening by remember { mutableStateOf(false) }
+    val speechLanguages = listOf("English (India)" to "en-IN", "Telugu (India)" to "te-IN", "Hindi (India)" to "hi-IN")
+    var speechLanguage by remember { mutableStateOf(prefs.getString("voice_language", "en-IN") ?: "en-IN") }
+    var languageMenuExpanded by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         listening = false
         val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -141,7 +144,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                             listening = true
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage)
                                 putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to ULTRON")
                             }
                             try { launcher.launch(intent) } catch (_: Exception) {
@@ -155,6 +158,32 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (listening) "LISTENING..." else heard, color = if (listening) Red else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text("TAP THE CORE TO SPEAK", color = Muted.copy(alpha = .65f), fontSize = 8.sp, letterSpacing = 1.6.sp)
+                        Spacer(Modifier.height(7.dp))
+                        Box {
+                            OutlinedButton(
+                                onClick = { languageMenuExpanded = true },
+                                border = androidx.compose.foundation.BorderStroke(1.dp, RedDim),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp)
+                            ) {
+                                Icon(Icons.Default.Language, null, tint = Cyan, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("VOICE LANGUAGE: " + (speechLanguages.firstOrNull { it.second == speechLanguage }?.first ?: "English (India)"), color = White, fontSize = 9.sp)
+                                Icon(Icons.Default.ArrowDropDown, null, tint = White)
+                            }
+                            DropdownMenu(expanded = languageMenuExpanded, onDismissRequest = { languageMenuExpanded = false }) {
+                                speechLanguages.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.first) },
+                                        onClick = {
+                                            speechLanguage = option.second
+                                            prefs.edit().putString("voice_language", option.second).apply()
+                                            languageMenuExpanded = false
+                                            heard = "VOICE LANGUAGE SET TO " + option.first.uppercase()
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 item { SectionHeading("COMMAND DECK", "01  /  04") }
