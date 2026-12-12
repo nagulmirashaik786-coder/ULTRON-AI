@@ -100,13 +100,16 @@ object UltronVoice {
         return generator.generateKey()
     }
 
-    private fun readKey(context: Context): String = try {
-        val blob = Base64.decode(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString("api_key", "").orEmpty(), Base64.NO_WRAP)
-        if (blob.size <= 12) return ""
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, secretKey(),
-            GCMParameterSpec(128, blob.copyOfRange(0, 12)))
-        String(cipher.doFinal(blob.copyOfRange(12, blob.size)), Charsets.UTF_8)
-    } catch (_: Exception) { "" }
+    private fun readKey(context: Context): String {
+        return try {
+            val blob = Base64.decode(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString("api_key", "").orEmpty(), Base64.NO_WRAP)
+            if (blob.size <= 12) "" else {
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, secretKey(),
+                    GCMParameterSpec(128, blob.copyOfRange(0, 12)))
+                String(cipher.doFinal(blob.copyOfRange(12, blob.size)), Charsets.UTF_8)
+            }
+        } catch (_: Exception) { "" }
+    }
 }
