@@ -97,6 +97,25 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     val speechLanguages = listOf("English (India)" to "en-IN", "Telugu (India)" to "te-IN", "Hindi (India)" to "hi-IN")
     var speechLanguage by remember { mutableStateOf(prefs.getString("voice_language", "en-IN") ?: "en-IN") }
     var languageMenuExpanded by remember { mutableStateOf(false) }
+    fun persistTasks() {
+        prefs.edit().putStringSet("tasks", tasks.map { "${it.id}::${if (it.done) 1 else 0}::${it.title}" }.toSet()).apply()
+    }
+    fun addTask(text: String) {
+        if (text.isNotBlank()) {
+            tasks.add(0, UltronTask(System.currentTimeMillis(), text.trim()))
+            persistTasks()
+            command = ""
+            heard = "TASK ADDED TO LOCAL QUEUE"
+        }
+    }
+    fun addLesson(text: String) {
+        if (text.isNotBlank()) {
+            lessons.add(0, text.trim().take(160))
+            prefs.edit().putStringSet("lessons", lessons.toSet()).apply()
+            command = ""
+            heard = "LESSON SAVED TO LOCAL MEMORY"
+        }
+    }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         listening = false
         val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
@@ -160,25 +179,6 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
             }
         } else {
             heard = "NO SPEECH DETECTED"
-        }
-    }
-    fun persistTasks() {
-        prefs.edit().putStringSet("tasks", tasks.map { "${it.id}::${if (it.done) 1 else 0}::${it.title}" }.toSet()).apply()
-    }
-    fun addTask(text: String) {
-        if (text.isNotBlank()) {
-            tasks.add(0, UltronTask(System.currentTimeMillis(), text.trim()))
-            persistTasks()
-            command = ""
-            heard = "TASK ADDED TO LOCAL QUEUE"
-        }
-    }
-    fun addLesson(text: String) {
-        if (text.isNotBlank()) {
-            lessons.add(0, text.trim().take(160))
-            prefs.edit().putStringSet("lessons", lessons.toSet()).apply()
-            command = ""
-            heard = "LESSON SAVED TO LOCAL MEMORY"
         }
     }
 
