@@ -3,6 +3,8 @@ package com.ultron.ai
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
@@ -191,7 +193,11 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                     }
                 }
                 item { SectionHeading(if (tab == "MEMORY") "LEARNING MEMORY" else if (tab == "TASKS") "MISSION QUEUE" else "SYSTEM MODULES", "LIVE") }
-                if (tab == "MEMORY") {
+                if (tab == "AI") {
+                    item {
+                        HybridBrainPanel(context = context, onSpeak = onSpeak)
+                    }
+                } else if (tab == "MEMORY") {
                     if (lessons.isEmpty()) item { EmptyPanel("NO LESSONS RECORDED", "When a mistake happens, record the cause and the prevention rule here.") }
                     items(lessons.take(20)) { lesson ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).border(1.dp, Color(0xFF39212A), RoundedCornerShape(12.dp)).padding(13.dp), verticalAlignment = Alignment.Top) {
@@ -228,6 +234,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                 horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically
             ) {
                 NavItem("CORE", tab == "CORE", Icons.Default.Bolt) { tab = "CORE" }
+                NavItem("AI", tab == "AI", Icons.Default.AutoAwesome) { tab = "AI" }
                 NavItem("TASKS", tab == "TASKS", Icons.Default.Checklist) { tab = "TASKS" }
                 NavItem("MEMORY", tab == "MEMORY", Icons.Default.Psychology) { tab = "MEMORY" }
                 NavItem("STUDIO", tab == "STUDIO", Icons.Default.Movie) { tab = "CORE"; heard = "CREATOR STUDIO IS A PLANNED MODULE" }
