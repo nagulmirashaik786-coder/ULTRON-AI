@@ -30,6 +30,7 @@ Build a capable assistant that helps its owner plan and execute useful work, coo
 - Native Android app using Kotlin and Jetpack Compose.
 - Red robotic command interface and core interaction.
 - Basic Android speech recognition hand-off and text-to-speech response.
+- Voice input language can be selected as English (India), Telugu (India), or Hindi (India); online AI replies follow the selected language unless the user requests another language. ElevenLabs voice output depends on the configured voice's multilingual support.
 - Creator/channel modules are UI placeholders, not yet connected to YouTube or Instagram.
 - Hybrid brain foundation: local help/time/date/remember/recall commands plus an optional OpenAI-compatible HTTPS chat provider. Provider API keys are encrypted at rest with Android Keystore AES-GCM.
 - The online provider is not configured by default; the owner must supply a provider endpoint, model and API key. Provider pricing, quotas and model availability are controlled by that provider.
