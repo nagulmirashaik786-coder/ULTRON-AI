@@ -31,13 +31,16 @@ Build a capable assistant that helps its owner plan and execute useful work, coo
 - Red robotic command interface and core interaction.
 - Basic Android speech recognition hand-off and text-to-speech response.
 - Creator/channel modules are UI placeholders, not yet connected to YouTube or Instagram.
-- Learning rules are currently project/engineering guidance; autonomous model training is not implemented.
+- Hybrid brain foundation: local help/time/date/remember/recall commands plus an optional OpenAI-compatible HTTPS chat provider. Provider API keys are encrypted at rest with Android Keystore AES-GCM.
+- The online provider is not configured by default; the owner must supply a provider endpoint, model and API key. Provider pricing, quotas and model availability are controlled by that provider.
+- Chat context is currently per request; cross-session conversational history, autonomous model training and self-modifying code are not implemented.
+- Saved notes are local app preferences; they are not used to fine-tune or train a model.
 
 ## Next milestones
 1. Refine the unique robotic interface and verify APK build.
 2. Add local task history and persistent user-approved memory.
 3. Add a reliable task queue and multi-task status centre.
-4. Add AI provider configuration and safe tool orchestration.
+4. Expand the hybrid brain with conversation history, tests and safe tool orchestration.
 5. Add creator workflows and platform OAuth integrations.
 6. Add income-support workflows with user approval and transparent results.
 
