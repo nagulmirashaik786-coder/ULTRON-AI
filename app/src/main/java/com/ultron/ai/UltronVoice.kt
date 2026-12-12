@@ -22,6 +22,22 @@ object UltronVoice {
     private const val KEY_ALIAS = "ultron_elevenlabs_key_v1"
     private val main = Handler(Looper.getMainLooper())
 
+    private val playerLock = Any()
+    private var activePlayer: MediaPlayer? = null
+    private var speechGeneration = 0
+
+    /** Stop current playback and invalidate any voice request still downloading. */
+    fun stop() {
+        val old = synchronized(playerLock) {
+            speechGeneration += 1
+            val current = activePlayer
+            activePlayer = null
+            current
+        }
+        try { old?.stop() } catch (_: Exception) {}
+        try { old?.release() } catch (_: Exception) {}
+    }
+
     fun saveConfig(context: Context, apiKey: String, voiceId: String) {
         val cleanKey = apiKey.trim()
         val cleanVoiceId = voiceId.trim()
@@ -51,6 +67,8 @@ object UltronVoice {
     fun hasSavedKey(context: Context): Boolean = readKey(context).isNotBlank()
 
     fun speak(context: Context, text: String, onError: (String) -> Unit = {}) {
+        stop()
+        val generation = synchronized(playerLock) { speechGeneration }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val voiceId = prefs.getString("voice_id", OFFICIAL_VOICE_ID).orEmpty()
         val key = readKey(context)
@@ -92,14 +110,34 @@ object UltronVoice {
                 } finally { connection.disconnect() }
                 val file = audioFile!!
                 main.post {
+                    if (synchronized(playerLock) { generation != speechGeneration }) {
+                        file.delete()
+                        return@post
+                    }
                     try {
                         val player = MediaPlayer()
                         player.setDataSource(file.absolutePath)
-                        player.setOnPreparedListener { it.start() }
-                        player.setOnCompletionListener { it.release(); file.delete() }
+                        synchronized(playerLock) { activePlayer = player }
+                        player.setOnPreparedListener { prepared ->
+                            if (synchronized(playerLock) { generation == speechGeneration && activePlayer === prepared }) {
+                                prepared.start()
+                            } else {
+                                try { prepared.release() } catch (_: Exception) {}
+                                file.delete()
+                            }
+                        }
+                        player.setOnCompletionListener { completed ->
+                            synchronized(playerLock) { if (activePlayer === completed) activePlayer = null }
+                            completed.release()
+                            file.delete()
+                        }
                         player.setOnErrorListener { mp, _, extra ->
-                            mp.release(); file.delete()
-                            onError("ULTRON audio playback failed (error $extra).")
+                            synchronized(playerLock) { if (activePlayer === mp) activePlayer = null }
+                            mp.release()
+                            file.delete()
+                            if (synchronized(playerLock) { generation == speechGeneration }) {
+                                onError("ULTRON audio playback failed (error $extra).")
+                            }
                             true
                         }
                         player.prepareAsync()
