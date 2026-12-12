@@ -35,11 +35,11 @@ object UltronVoice {
             .putString("api_key", Base64.encodeToString(packed, Base64.NO_WRAP)).apply()
     }
 
-    fun speak(context: Context, text: String, fallback: () -> Unit) {
+    fun speak(context: Context, text: String, onError: (String) -> Unit = {}) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val voiceId = prefs.getString("voice_id", OFFICIAL_VOICE_ID).orEmpty()
         val key = readKey(context)
-        if (voiceId.isBlank() || key.isBlank()) { fallback(); return }
+        if (voiceId.isBlank() || key.isBlank()) { main.post { onError(if (key.isBlank()) "ElevenLabs key missing. Open AI Settings and save your ElevenLabs API key." else "ULTRON voice ID is empty.") }; return }
         Thread {
             var audioFile: File? = null
             try {
@@ -54,7 +54,7 @@ object UltronVoice {
                     connection.setRequestProperty("Content-Type", "application/json")
                     connection.setRequestProperty("Accept", "audio/mpeg")
                     val body = JSONObject()
-                        .put("text", text.take(4500))
+                        .put("text", text.take(3000))
                         .put("model_id", "eleven_v3")
                         .put("voice_settings", JSONObject()
                             .put("stability", 0.48)
@@ -78,13 +78,14 @@ object UltronVoice {
                         player.setDataSource(file.absolutePath)
                         player.setOnPreparedListener { it.start() }
                         player.setOnCompletionListener { it.release(); file.delete() }
-                        player.setOnErrorListener { mp, _, _ -> mp.release(); file.delete(); fallback(); true }
+                        player.setOnErrorListener { mp, _, extra -> mp.release(); file.delete(); onError("ULTRON audio playback failed (error $extra)."); true }
                         player.prepareAsync()
-                    } catch (_: Exception) { file.delete(); fallback() }
+                    } catch (e: Exception) { file.delete(); onError("ULTRON audio playback failed: ${e.message ?: "unknown error"}") }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 audioFile?.delete()
-                main.post { fallback() }
+                val message = e.message ?: "Unknown ElevenLabs error"
+                main.post { onError("ElevenLabs voice request failed: ${message.take(220)}") }
             }
         }.start()
     }
