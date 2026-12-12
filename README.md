@@ -34,7 +34,8 @@ Build a capable assistant that helps its owner plan and execute useful work, coo
 - Hybrid brain foundation: local help/time/date/remember/recall commands plus an optional OpenAI-compatible HTTPS chat provider. Provider API keys are encrypted at rest with Android Keystore AES-GCM.
 - The online provider is not configured by default; the owner must supply a provider endpoint, model and API key. Provider pricing, quotas and model availability are controlled by that provider.
 - Chat context is currently per request; cross-session conversational history, autonomous model training and self-modifying code are not implemented.
-- Saved notes are local app preferences; they are not used to fine-tune or train a model.
+- User-approved memory notes are stored locally on the device, can be recalled or individually forgotten, and are included as context in online AI requests when relevant. They do not fine-tune or train the model.
+- Chat history is persisted locally and the most recent turns are sent as conversation context to the online provider.
 
 ## Next milestones
 1. Refine the unique robotic interface and verify APK build.
