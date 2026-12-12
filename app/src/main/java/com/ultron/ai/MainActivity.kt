@@ -62,7 +62,11 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         setContent {
             UltronApp(
                 context = this,
-                onSpeak = { text -> tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ultron_reply") }
+                onSpeak = { text ->
+                    UltronVoice.speak(this, text) {
+                        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ultron_reply")
+                    }
+                }
             )
         }
     }
