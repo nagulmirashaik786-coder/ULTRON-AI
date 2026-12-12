@@ -25,24 +25,30 @@ object UltronVoice {
     fun saveConfig(context: Context, apiKey: String, voiceId: String) {
         val cleanKey = apiKey.trim()
         val cleanVoiceId = voiceId.trim()
-        require(cleanKey.isNotBlank()) { "Enter your ElevenLabs API key." }
+        require(cleanKey.isNotBlank() || readKey(context).isNotBlank()) {
+            "ElevenLabs API key is not saved yet. Enter it once; ULTRON will remember it securely on this phone."
+        }
         require(cleanVoiceId.isNotBlank()) { "Enter your ElevenLabs voice ID." }
         require(!cleanKey.startsWith("gsk_", ignoreCase = true)) {
             "This is a Groq API key. Groq is for ULTRON chat; voice generation requires a separate ElevenLabs API key."
         }
         require(!cleanKey.contains(" ")) { "The ElevenLabs API key must not contain spaces." }
 
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        val encrypted = cipher.doFinal(cleanKey.toByteArray(Charsets.UTF_8))
-        val packed = cipher.iv + encrypted
-        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("voice_id", cleanVoiceId)
-            .putString("api_key", Base64.encodeToString(packed, Base64.NO_WRAP))
-            .commit()
+        if (cleanKey.isNotBlank()) {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+            val encrypted = cipher.doFinal(cleanKey.toByteArray(Charsets.UTF_8))
+            val packed = cipher.iv + encrypted
+            editor.putString("api_key", Base64.encodeToString(packed, Base64.NO_WRAP))
+        }
+        val saved = editor.commit()
         check(saved) { "Android could not write the encrypted voice settings. Check device storage and try again." }
         check(readKey(context).isNotBlank()) { "Voice key was written but could not be verified after saving." }
     }
+
+    fun hasSavedKey(context: Context): Boolean = readKey(context).isNotBlank()
 
     fun speak(context: Context, text: String, onError: (String) -> Unit = {}) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
