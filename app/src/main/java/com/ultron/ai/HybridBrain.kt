@@ -296,7 +296,12 @@ fun HybridBrainPanel(context: Context, onSpeak: (String) -> Unit) {
             }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8D1425))) {
                 Text("SAVE ULTRON VOICE")
             }
-            Text("Choose a male voice from your ElevenLabs account and paste its voice ID. API key is encrypted on this device. Usage limits depend on your plan.", color = Color(0xFF9B9298), fontSize = 9.sp)
+            Button(onClick = {
+                UltronVoice.speak(context, "నేను ULTRON. మీకు ఎలా సహాయం చేయగలను? I am ready.") { message -> status = message }
+            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4B1723))) {
+                Text("TEST OFFICIAL ULTRON VOICE")
+            }
+            Text("The test uses the saved ElevenLabs voice ID. If the API fails, ULTRON will show the exact error instead of silently switching to the phone\u0027s female system voice.", color = Color(0xFF9B9298), fontSize = 9.sp)
             Text("Use a provider key you control. Never share it. Provider usage may have separate limits or charges.", color = Color(0xFF9B9298), fontSize = 9.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
