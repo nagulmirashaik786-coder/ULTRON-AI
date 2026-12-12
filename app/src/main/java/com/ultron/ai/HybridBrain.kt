@@ -70,7 +70,7 @@ object HybridBrain {
         writeSecret(context, apiKey.trim())
     }
 
-    fun ask(context: Context, prompt: String, callback: (String, String) -> Unit) {
+    fun ask(context: Context, prompt: String, history: List<Pair<String, String>> = emptyList(), callback: (String, String) -> Unit) {
         val local = localAnswer(context, prompt)
         if (local != null) {
             mainHandler.post { callback(local, "LOCAL MODE") }
@@ -83,7 +83,7 @@ object HybridBrain {
                 if (cfg.endpoint.isBlank() || cfg.model.isBlank() || key.isBlank()) {
                     "I can handle basic commands offline. To answer general questions, open AI SETTINGS and add an HTTPS OpenAI-compatible endpoint, model name and API key."
                 } else {
-                    request(cfg.endpoint, cfg.model, key, prompt) to "ONLINE AI"
+                    request(cfg.endpoint, cfg.model, key, prompt, history) to "ONLINE AI"
                 }
             } catch (e: Exception) {
                 ("Online AI unavailable: " + (e.message ?: "connection failed") +
@@ -126,7 +126,7 @@ object HybridBrain {
         }
     }
 
-    private fun request(endpoint: String, model: String, key: String, prompt: String): String {
+    private fun request(endpoint: String, model: String, key: String, prompt: String, history: List<Pair<String, String>>): String {
         val connection = URL(endpoint).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
@@ -135,18 +135,20 @@ object HybridBrain {
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
             connection.setRequestProperty("Authorization", "Bearer $key")
-            val body = JSONObject()
-                .put("model", model)
-                .put("messages", JSONArray().put(
-                    JSONObject().put("role", "system").put(
-                        "content",
-                        "You are ULTRON, a helpful personal assistant. Be accurate, concise and transparent. " +
-                            "Never claim you performed an action unless a connected tool confirms it. " +
-                            "Ask for user approval before external consequential actions."
-                    )
-                ).put(JSONObject().put("role", "user").put("content", prompt)))
-                .put("temperature", 0.4)
-                .put("stream", false)
+            val chatMessages = JSONArray().put(
+                JSONObject().put("role", "system").put("content",
+                    "You are ULTRON, a helpful personal assistant. Be accurate, concise and natural. " +
+                    "Use conversation history to understand follow-up questions. Never claim actions without confirmation. " +
+                    "Ask approval before consequential external actions.")
+            )
+            history.takeLast(12).forEach { (role, content) ->
+                if ((role == "user" || role == "assistant") && content.isNotBlank()) {
+                    chatMessages.put(JSONObject().put("role", role).put("content", content.take(4000)))
+                }
+            }
+            chatMessages.put(JSONObject().put("role", "user").put("content", prompt))
+            val body = JSONObject().put("model", model).put("messages", chatMessages)
+                .put("temperature", 0.4).put("stream", false)
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -216,14 +218,34 @@ private data class BrainMessage(val role: String, val text: String, val mode: St
 fun HybridBrainPanel(context: Context, onSpeak: (String) -> Unit) {
     var prompt by remember { mutableStateOf("") }
     var endpoint by remember { mutableStateOf("https://api.groq.com/openai/v1/chat/completions") }
-    var model by remember { mutableStateOf("llama-3.3-70b-versatile") }
+    var model by remember { mutableStateOf("openai/gpt-oss-120b") }
     var apiKey by remember { mutableStateOf("") }
     var elevenKey by remember { mutableStateOf("") }
     var voiceId by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("LOCAL CORE READY") }
     var busy by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    val messages = remember { mutableStateListOf<BrainMessage>() }
+    val messages = remember {
+        mutableStateListOf<BrainMessage>().apply {
+            val saved = context.getSharedPreferences("ultron_hybrid_brain", Context.MODE_PRIVATE)
+                .getString("chat_history", "[]").orEmpty()
+            try {
+                val array = JSONArray(saved)
+                for (i in 0 until array.length()) {
+                    val item = array.getJSONObject(i)
+                    add(BrainMessage(item.optString("role"), item.optString("text"), item.optString("mode")))
+                }
+            } catch (_: Exception) { clear() }
+        }
+    }
+    fun persistChat() {
+        val array = JSONArray()
+        messages.takeLast(40).forEach { item ->
+            array.put(JSONObject().put("role", item.role).put("text", item.text).put("mode", item.mode))
+        }
+        context.getSharedPreferences("ultron_hybrid_brain", Context.MODE_PRIVATE).edit()
+            .putString("chat_history", array.toString()).apply()
+    }
     val cfg = HybridBrain.config(context)
 
     Column(
@@ -315,11 +337,16 @@ fun HybridBrainPanel(context: Context, onSpeak: (String) -> Unit) {
                 val question = prompt.trim()
                 if (question.isNotEmpty() && !busy) {
                     messages.add(BrainMessage("YOU", question))
+                    val history = messages.dropLast(1).map {
+                        (if (it.role == "ULTRON") "assistant" else "user") to it.text
+                    }
+                    persistChat()
                     prompt = ""
                     busy = true
                     status = "THINKING..."
-                    HybridBrain.ask(context, question) { answer, mode ->
+                    HybridBrain.ask(context, question, history) { answer, mode ->
                         messages.add(BrainMessage("ULTRON", answer, mode))
+                        persistChat()
                         status = mode
                         busy = false
                         onSpeak(answer.take(350))
