@@ -44,6 +44,8 @@ import javax.crypto.spec.GCMParameterSpec
 object HybridBrain {
     private const val PREFS = "ultron_hybrid_brain"
     private const val KEY_ALIAS = "ultron_provider_secret_v1"
+    private const val DEFAULT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
+    private const val DEFAULT_MODEL = "openai/gpt-oss-120b"
     private val mainHandler = Handler(Looper.getMainLooper())
 
     data class Config(val endpoint: String, val model: String, val hasKey: Boolean)
@@ -51,8 +53,8 @@ object HybridBrain {
     fun config(context: Context): Config {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return Config(
-            endpoint = prefs.getString("endpoint", "") ?: "",
-            model = prefs.getString("model", "") ?: "",
+            endpoint = prefs.getString("endpoint", DEFAULT_ENDPOINT) ?: DEFAULT_ENDPOINT,
+            model = prefs.getString("model", DEFAULT_MODEL) ?: DEFAULT_MODEL,
             hasKey = readSecret(context).isNotBlank()
         )
     }
@@ -62,12 +64,20 @@ object HybridBrain {
             "Use a secure HTTPS API endpoint."
         }
         require(model.isNotBlank()) { "Enter a model name." }
-        require(apiKey.isNotBlank()) { "Enter the provider API key." }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        val cleanKey = apiKey.trim()
+        require(cleanKey.isNotEmpty() || readSecret(context).isNotBlank()) {
+            "Enter your Groq API key once. ULTRON will encrypt and remember it on this phone."
+        }
+        if (endpoint.contains("api.groq.com", ignoreCase = true) && cleanKey.isNotEmpty()) {
+            require(cleanKey.startsWith("gsk_")) { "This endpoint requires a Groq API key beginning with gsk_." }
+        }
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("endpoint", endpoint.trim())
             .putString("model", model.trim())
-            .apply()
-        writeSecret(context, apiKey.trim())
+            .commit()
+        check(saved) { "Could not save provider settings. Check device storage." }
+        if (cleanKey.isNotEmpty()) writeSecret(context, cleanKey)
+        require(readSecret(context).isNotBlank()) { "The encrypted API key could not be verified after saving." }
     }
 
     fun ask(context: Context, prompt: String, history: List<Pair<String, String>> = emptyList(), callback: (String, String) -> Unit) {
@@ -81,7 +91,7 @@ object HybridBrain {
                 val cfg = config(context)
                 val key = readSecret(context)
                 if (cfg.endpoint.isBlank() || cfg.model.isBlank() || key.isBlank()) {
-                    "I can handle basic commands offline. To answer general questions, open AI SETTINGS and add an HTTPS OpenAI-compatible endpoint, model name and API key."
+                    "ULTRON is ready for offline commands. Open AI SETTINGS and save your Groq API key once to enable online AI."
                 } else {
                     request(cfg.endpoint, cfg.model, key, prompt, history) to "ONLINE AI"
                 }
@@ -268,13 +278,17 @@ fun HybridBrainPanel(context: Context, onSpeak: (String) -> Unit) {
             Text("AI PROVIDER SETTINGS", color = Color(0xFFFF6475), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("HTTPS API endpoint") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API key (stored encrypted)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Text(
+                if (cfg.hasKey) "GROQ KEY SAVED ON THIS PHONE • LEAVE THE KEY FIELD EMPTY TO KEEP IT" else "ENTER YOUR GROQ KEY ONCE • IT WILL BE ENCRYPTED ON THIS PHONE",
+                color = Color(0xFF65DCE8), fontSize = 9.sp
+            )
+            OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text(if (cfg.hasKey) "Groq API key (leave blank to keep saved key)" else "Groq API key (saved encrypted)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(
                 onClick = {
                     try {
                         HybridBrain.saveConfig(context, endpoint, model, apiKey)
                         apiKey = ""
-                        status = "PROVIDER SETTINGS SAVED"
+                        status = "GROQ KEY SAVED SECURELY • WILL BE REUSED AUTOMATICALLY"
                         showSettings = false
                     } catch (e: Exception) {
                         status = e.message ?: "Could not save settings"
