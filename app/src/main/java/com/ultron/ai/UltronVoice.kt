@@ -17,6 +17,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 object UltronVoice {
+    const val OFFICIAL_VOICE_ID = "ad2kkdXwJyixqq7Ihim7"
     private const val PREFS = "ultron_voice"
     private const val KEY_ALIAS = "ultron_elevenlabs_key_v1"
     private val main = Handler(Looper.getMainLooper())
@@ -36,7 +37,7 @@ object UltronVoice {
 
     fun speak(context: Context, text: String, fallback: () -> Unit) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val voiceId = prefs.getString("voice_id", "").orEmpty()
+        val voiceId = prefs.getString("voice_id", OFFICIAL_VOICE_ID).orEmpty()
         val key = readKey(context)
         if (voiceId.isBlank() || key.isBlank()) { fallback(); return }
         Thread {
