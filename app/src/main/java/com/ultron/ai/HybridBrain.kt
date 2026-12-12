@@ -80,6 +80,39 @@ object HybridBrain {
         require(readSecret(context).isNotBlank()) { "The encrypted API key could not be verified after saving." }
     }
 
+    fun savedHistory(context: Context): List<Pair<String, String>> {
+        return try {
+            val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString("chat_history", "[]").orEmpty()
+            val array = JSONArray(raw)
+            val result = mutableListOf<Pair<String, String>>()
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                val role = when (item.optString("role")) {
+                    "YOU", "user" -> "user"
+                    "ULTRON", "assistant" -> "assistant"
+                    else -> ""
+                }
+                val content = item.optString("text")
+                if (role.isNotBlank() && content.isNotBlank()) result.add(role to content)
+            }
+            result.takeLast(12)
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun saveVoiceExchange(context: Context, question: String, answer: String, mode: String) {
+        try {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val array = JSONArray(prefs.getString("chat_history", "[]").orEmpty())
+            array.put(JSONObject().put("role", "YOU").put("text", question).put("mode", "VOICE"))
+            array.put(JSONObject().put("role", "ULTRON").put("text", answer).put("mode", mode))
+            val trimmed = JSONArray()
+            val start = (array.length() - 40).coerceAtLeast(0)
+            for (i in start until array.length()) trimmed.put(array.getJSONObject(i))
+            prefs.edit().putString("chat_history", trimmed.toString()).apply()
+        } catch (_: Exception) { }
+    }
+
     fun ask(context: Context, prompt: String, history: List<Pair<String, String>> = emptyList(), callback: (String, String) -> Unit) {
         val local = localAnswer(context, prompt)
         if (local != null) {
