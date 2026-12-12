@@ -299,13 +299,18 @@ fun HybridBrainPanel(context: Context, onSpeak: (String) -> Unit) {
             ) { Text("SAVE SECURE PROVIDER SETTINGS") }
             Divider(color = Color(0xFF49313A))
             Text("ULTRON NATURAL MALE VOICE • ELEVENLABS", color = Color(0xFFFF6475), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            OutlinedTextField(value = elevenKey, onValueChange = { elevenKey = it }, label = { Text("ElevenLabs API key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Text(
+                if (UltronVoice.hasSavedKey(context)) "ELEVENLABS KEY SAVED ON THIS PHONE • LEAVE EMPTY TO KEEP IT"
+                else "ELEVENLABS KEY NOT SET • ENTER IT ONCE TO ENABLE NATURAL VOICE",
+                color = Color(0xFF65DCE8), fontSize = 9.sp
+            )
+            OutlinedTextField(value = elevenKey, onValueChange = { elevenKey = it }, label = { Text(if (UltronVoice.hasSavedKey(context)) "ElevenLabs API key (leave blank to keep saved key)" else "ElevenLabs API key (save once)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(value = voiceId, onValueChange = { voiceId = it }, label = { Text("ElevenLabs voice ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(onClick = {
                 try {
                     UltronVoice.saveConfig(context, elevenKey, voiceId)
                     elevenKey = ""
-                    status = "NATURAL VOICE SETTINGS SAVED"
+                    status = if (UltronVoice.hasSavedKey(context)) "ELEVENLABS KEY SAVED SECURELY • AUTOMATIC REUSE ENABLED" else "VOICE SETTINGS SAVED"
                 } catch (e: Exception) { status = e.message ?: "Could not save voice settings" }
             }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8D1425))) {
                 Text("SAVE ULTRON VOICE")
