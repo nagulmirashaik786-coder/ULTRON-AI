@@ -235,19 +235,22 @@ class StudioPipelineTest {
     }
 
     @Test
-    fun providerRetryUsesInjectedSleeperAndRecordsFailure() = runBlocking {
+    fun freeVisualProviderRetryUsesInjectedSleeper() = runBlocking {
         var attempts = 0
         val delays = mutableListOf<Long>()
         val store = InMemoryStudioJobStore()
-        val publisher = FakePublisher()
         val pipeline = StudioPipeline(
-            llm = LlmProvider { _, _, _ -> attempts++; if (attempts == 1) error("temporary") else ScriptDraft("script body", hooks) },
-            tts = TtsProvider { "audio" },
-            visuals = VisualProvider { listOf(VisualAsset("visual", "https://commons.wikimedia.org/wiki/File:Example.jpg", "Public domain", "Example Author")) },
+            llm = LlmProvider { topic, _, _ -> ScriptDraft("script body about $topic", hooks) },
+            tts = TtsProvider { VoiceoverResult("audio", listOf(CaptionWord("spoken", 0, 350))) },
+            visuals = VisualProvider {
+                attempts++
+                if (attempts == 1) error("temporary visual search failure")
+                listOf(VisualAsset("visual", "https://commons.wikimedia.org/wiki/File:Example.jpg", "CC0", "Example Author"))
+            },
             assembler = VideoAssembler { _ -> "video" },
-            publisher = publisher,
+            publisher = FakePublisher(),
             store = store,
-            idFactory = { "retry-job" },
+            idFactory = { "visual-retry-job" },
             sleeper = { delays.add(it) }
         )
         val job = pipeline.prepare("Topic", 100, 0)
