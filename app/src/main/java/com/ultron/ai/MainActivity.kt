@@ -100,7 +100,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     var studioTopic by remember { mutableStateOf(prefs.getString("studio_topic", "") ?: "") }
     var studioFormat by remember { mutableStateOf(prefs.getString("studio_format", "SHORT") ?: "SHORT") }
     var studioDraft by remember { mutableStateOf(prefs.getString("studio_draft", "") ?: "") }
-    var studioHookOptions by remember { mutableStateOf(prefs.getString("studio_hooks", "").orEmpty().split("\\n").filter { it.isNotBlank() }) }
+    var studioHookOptions by remember { mutableStateOf(prefs.getString("studio_hooks", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
     var studioSelectedHook by remember { mutableStateOf(prefs.getInt("studio_selected_hook", 0)) }
     var studioStatus by remember { mutableStateOf(if (studioDraft.isBlank()) "READY TO CREATE A SCRIPT" else "SAVED SCRIPT DRAFT") }
     var studioGenerating by remember { mutableStateOf(false) }
@@ -329,12 +329,12 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                                         studioGenerating = false
                                         if (mode == "ONLINE AI" && answer.isNotBlank()) {
                                             studioDraft = answer
-                                            studioHookOptions = Regex("(?m)^\\\\s*[1-3][.)]\\\\s*(.+)$").findAll(answer)
-                                                .take(3).map { it.groupValues[1].trim() }.filter { it.split(Regex("\\\\s+")).size <= 6 }.toList()
+                                            studioHookOptions = Regex("(?m)^\\s*[1-3][.)]\\s*(.+)$").findAll(answer)
+                                                .take(3).map { it.groupValues[1].trim() }.filter { it.split(Regex("\\s+")).size <= 6 }.toList()
                                             studioSelectedHook = 0
                                             studioStatus = if (studioHookOptions.size == 3) "SCRIPT + 3 HOOK OPTIONS SAVED" else "SCRIPT SAVED • HOOK OPTIONS NEED REVIEW"
                                             prefs.edit().putString("studio_draft", answer).putString("studio_topic", topic)
-                                                .putString("studio_hooks", studioHookOptions.joinToString("\\n")).putInt("studio_selected_hook", 0).apply()
+                                                .putString("studio_hooks", studioHookOptions.joinToString("\n")).putInt("studio_selected_hook", 0).apply()
                                         } else {
                                             studioStatus = answer.take(220)
                                         }
