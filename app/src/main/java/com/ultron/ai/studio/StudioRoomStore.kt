@@ -172,11 +172,11 @@ private fun StudioJob.toEntity() = StudioJobEntity(
     durationSeconds = durationSeconds,
     script = script,
     scriptBody = scriptBody,
-    hookOptionsJson = hookOptions.toJson(),
+    hookOptionsJson = hookOptions.toStringListJson(),
     selectedHookIndex = selectedHookIndex,
     audioFile = audioFile,
     captionsJson = captions.toCaptionsJson(),
-    visualAssetsJson = visualAssets.toJson(),
+    visualAssetsJson = visualAssets.toVisualAssetsJson(),
     videoFile = videoFile,
     publishedUrl = publishedUrl,
     createdAtEpochMillis = createdAtEpochMillis,
@@ -206,7 +206,7 @@ private fun StudioJobEntity.toModel() = StudioJob(
     error = error
 )
 
-private fun List<String>.toJson(): String =
+private fun List<String>.toStringListJson(): String =
     JSONArray().apply { forEach { put(it) } }.toString()
 
 private fun String.fromJson(): List<String> = runCatching {
@@ -234,7 +234,7 @@ private fun String.fromCaptionsJson(): List<CaptionWord> = runCatching {
     }
 }.getOrDefault(emptyList())
 
-private fun List<VisualAsset>.toJson(): String =
+private fun List<VisualAsset>.toVisualAssetsJson(): String =
     JSONArray().apply {
         forEach { asset ->
             put(JSONObject()
