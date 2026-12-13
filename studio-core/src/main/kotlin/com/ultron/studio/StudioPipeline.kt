@@ -146,7 +146,8 @@ class StudioPipeline(
     private val clock: () -> Long = System::currentTimeMillis,
     private val maxProviderAttempts: Int = 2,
     private val sleeper: suspend (Long) -> Unit = { delay(it) },
-    private val audit: StudioAuditLog = InMemoryStudioAuditLog()
+    private val audit: StudioAuditLog = InMemoryStudioAuditLog(),
+    private val learning: StudioLearningLog = InMemoryStudioLearningLog()
 ) {
     private val mutex = Mutex()
 
@@ -238,6 +239,7 @@ class StudioPipeline(
             val video = assemble(current)
             current = current.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
             record(current, "AWAITING_APPROVAL", "video_ready=true; publish_not_started=true")
+            recordLearning(current, "DRAFT_READY")
             current
         } catch (failure: Exception) {
             val failed = current.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Studio generation failed.").persist()
@@ -265,6 +267,7 @@ class StudioPipeline(
             estimatedCostMinor = job.estimatedCostMinor + additionalCost
         ).persist()
         record(current, "HOOK_SELECTED", "selected_hook_index=$hookIndex; additional_usd_cents=$additionalCost")
+        recordLearning(current, "HOOK_SELECTED")
         record(current, "VOICE_REQUESTED", "model=eleven_v3; hook_rebuild=true")
         return@withLock try {
             val voiceover = tts.synthesize(script)
@@ -293,6 +296,7 @@ class StudioPipeline(
         val video = job.videoFile?.takeIf(String::isNotBlank)
             ?: throw IllegalStateException("The draft has no assembled video file.")
         record(job, "OWNER_APPROVED", "explicit_approval=true")
+        recordLearning(job, "OWNER_APPROVED")
         var current = job.copy(status = StudioJobStatus.APPROVED).persist()
         current = current.copy(status = StudioJobStatus.PUBLISHING).persist()
         record(current, "PUBLISHING_STARTED", "publisher=YouTube")
@@ -313,7 +317,21 @@ class StudioPipeline(
             "Only a draft awaiting approval can be rejected."
         }
         record(job, "OWNER_REJECTED", "explicit_rejection=true")
+        recordLearning(job, "OWNER_REJECTED")
         job.copy(status = StudioJobStatus.REJECTED).persist()
+    }
+
+    private suspend fun recordLearning(job: StudioJob, eventType: String) {
+        learning.append(
+            StudioLearningRecord(
+                jobId = job.id,
+                channelId = job.channelId,
+                topic = job.topic,
+                eventType = eventType,
+                selectedHookIndex = job.selectedHookIndex,
+                createdAtEpochMillis = clock()
+            )
+        )
     }
 
     private suspend fun record(job: StudioJob, eventType: String, details: String) {
