@@ -49,6 +49,13 @@ data class ScriptDraft(val body: String, val hookOptions: List<String>) {
 
 data class CaptionWord(val text: String, val startMillis: Long, val endMillis: Long)
 
+data class VoiceoverResult(val audioFile: String, val captions: List<CaptionWord>) {
+    init {
+        require(audioFile.isNotBlank()) { "Voice provider returned no audio file." }
+        require(captions.isNotEmpty()) { "Voice provider returned no word-level alignment." }
+    }
+}
+
 data class VisualAsset(
     val localPath: String,
     val sourcePageUrl: String,
@@ -81,6 +88,7 @@ data class StudioJob(
     val hookOptions: List<String> = emptyList(),
     val selectedHookIndex: Int = 0,
     val audioFile: String? = null,
+    val captions: List<CaptionWord> = emptyList(),
     val visualAssets: List<VisualAsset> = emptyList(),
     val videoFile: String? = null,
     val publishedUrl: String? = null,
@@ -95,7 +103,7 @@ fun interface LlmProvider {
 }
 
 fun interface TtsProvider {
-    suspend fun synthesize(text: String): String
+    suspend fun synthesize(text: String): VoiceoverResult
 }
 
 fun interface VisualProvider {
@@ -190,9 +198,12 @@ class StudioPipeline(
                 script = composeScript(draft.hookOptions[0], draft.body)
             ).persist()
 
-            val audio = retryProvider { tts.synthesize(current.script.orEmpty()) }
-                .also { require(it.isNotBlank()) { "The voice provider returned no audio file." } }
-            current = current.copy(status = StudioJobStatus.FETCHING_VISUALS, audioFile = audio).persist()
+            val voiceover = retryProvider { tts.synthesize(current.script.orEmpty()) }
+            current = current.copy(
+                status = StudioJobStatus.FETCHING_VISUALS,
+                audioFile = voiceover.audioFile,
+                captions = voiceover.captions
+            ).persist()
 
             val assets = retryProvider { visuals.fetch(current.topic) }.filter { it.localPath.isNotBlank() && it.sourcePageUrl.isNotBlank() && it.licenseName.isNotBlank() }
             require(assets.isNotEmpty()) { "No usable openly licensed visual assets were returned." }
@@ -215,11 +226,10 @@ class StudioPipeline(
         if (hookIndex == job.selectedHookIndex) return@withLock job
         val script = composeScript(job.hookOptions[hookIndex], job.scriptBody.orEmpty())
         return@withLock try {
-            val audio = retryProvider { tts.synthesize(script) }
-                .also { require(it.isNotBlank()) { "The voice provider returned no audio file." } }
+            val voiceover = retryProvider { tts.synthesize(script) }
             val updated = job.copy(
                 status = StudioJobStatus.ASSEMBLING, selectedHookIndex = hookIndex,
-                script = script, audioFile = audio
+                script = script, audioFile = voiceover.audioFile, captions = voiceover.captions
             ).persist()
             val video = assemble(updated)
             updated.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
@@ -274,16 +284,11 @@ class StudioPipeline(
 
     private suspend fun assemble(job: StudioJob): String {
         val script = job.script ?: error("Missing script.")
-        val words = script.split(Regex("\\s+")).filter(String::isNotBlank)
-        val totalMillis = job.durationSeconds * 1000L
-        val step = (totalMillis / words.size.coerceAtLeast(1)).coerceAtLeast(1L)
-        val captions = words.mapIndexed { index, word ->
-            CaptionWord(word, index * step, ((index + 1) * step).coerceAtMost(totalMillis))
-        }
         val audio = job.audioFile ?: error("Missing voice audio.")
+        require(job.captions.isNotEmpty()) { "Word-level TTS alignment is required before rendering captions." }
         return retryProvider {
             assembler.assemble(
-                VideoAssemblyInput(script, audio, job.visualAssets, job.format, job.durationSeconds, captions)
+                VideoAssemblyInput(script, audio, job.visualAssets, job.format, job.durationSeconds, job.captions)
             ).also { require(it.isNotBlank()) { "The assembler returned no video file." } }
         }
     }
