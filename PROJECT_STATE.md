@@ -31,14 +31,20 @@ Build ULTRON as a user-controlled native Android personal AI assistant for OnePl
 - Existing Compose dashboard and AI settings.
 
 ## Studio implementation status
-- Added a pure Kotlin/JVM `:studio-core` module.
+- Added a pure Kotlin/JVM `:studio-core` module and linked it as an app dependency.
 - Added provider contracts for script generation, TTS, visual assets, assembly and publishing.
 - Added a stateful pipeline that records generation steps and stops at AWAITING_APPROVAL.
 - Added a single publishing gate: only `approve(jobId)` can call the publisher; rejection cannot later be approved.
 - Added an estimate-vs-budget guard before provider work.
 - Added JVM tests for approval gating, rejection, budget enforcement and failure recording.
+- Added kotlinx-coroutines-core and made pipeline operations suspendable with a Mutex; retry backoff uses injected `sleeper = { delay(it) }`.
+- Added Shorts-first defaults (9:16, 45 seconds; allowed 30–60 seconds) and explicit 16:9 long-form support.
+- Added exactly three short hook variants, default hook selection, and hook replacement that regenerates voice audio and the assembled draft before approval.
+- Added word-by-word caption timing cue generation and passed cues to the assembler interface. This does not mean subtitles are yet burned into an actual video.
+- Added per-channel daily/weekly caps and normalized exact-topic deduplication.
+- Added tests for the new core behavior; build/test verification is pending the current Actions run.
 - Native Studio screen is now implemented: topic input, Shorts/long-form selection, Groq-backed structured script generation, local draft persistence, status feedback, and explicit phase limitations.
-- Still not implemented: Room persistence for Studio jobs, dedicated provider adapters, real visual asset retrieval, generated voice-over files, on-device video assembly, rendered preview, YouTube OAuth/upload adapter, actual end-to-end video.
+- Still not implemented: Room persistence (current in-memory cap/dedup state is not durable), real Groq/ElevenLabs adapters into the pipeline, India trend radar, stock visual provider, FFmpeg subtitle burn-in and video assembly, rendered preview, YouTube OAuth/upload adapter, actual end-to-end video.
 - Do not start Batch 2 until a real Studio video has been generated and is waiting at AWAITING_APPROVAL.
 
 ## Build and verification
@@ -56,3 +62,10 @@ Build ULTRON as a user-controlled native Android personal AI assistant for OnePl
 6. Never hardcode, log or commit credentials. Use explicit approval for consequential external actions.
 7. Update this file and README after every batch; commit each completed batch.
 8. Never modify production code autonomously at runtime; changes go through version control and tests.
+
+
+## Batch 1 latest implementation notes
+- Missing repository instruction files: `CLAUDE.md` and `studio-core/README.md` were checked on both the active branch and `main`; neither exists. Do not claim these were read.
+- The current source is the ground truth: the prior module contained five tests, not the stated 29 passing checks.
+- Core update commits: `95ae3a4031d773aab6b498e023414dfe792aa128` (coroutines), `3bb48ba302300f4b513fcdd704837386fd11adcf` (pipeline), `af2263930e9a40c1832bbab529fcfb570bf6a511` (new tests), `b5001d64f85885d9c43d79c4a3cb13214c06894b` (app module dependency).
+- Do not mark Batch 1 complete until a real Short is produced and saved at AWAITING_APPROVAL, with build and tests green.
