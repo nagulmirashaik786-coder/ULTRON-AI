@@ -31,7 +31,8 @@ class StudioPipelineTest {
         clock: () -> Long = { 1_000_000L },
         sleeper: suspend (Long) -> Unit = {},
         tts: TtsProvider = TtsProvider { VoiceoverResult("/tmp/voice.mp3", listOf(CaptionWord("spoken", 0, 350))) },
-        assembler: VideoAssembler = VideoAssembler { _ -> "/tmp/draft.mp4" }
+        assembler: VideoAssembler = VideoAssembler { _ -> "/tmp/draft.mp4" },
+        audit: InMemoryStudioAuditLog = InMemoryStudioAuditLog()
     ) = StudioPipeline(
         llm = LlmProvider { topic, _, _ -> ScriptDraft("A careful, reviewable script about $topic.", hooks) },
         tts = tts,
@@ -41,7 +42,8 @@ class StudioPipelineTest {
         store = store,
         idFactory = { "job-test-${jobIds.incrementAndGet()}" },
         clock = clock,
-        sleeper = sleeper
+        sleeper = sleeper,
+        audit = audit
     ) to store
 
     @Test
@@ -197,6 +199,22 @@ class StudioPipelineTest {
         assertEquals(1, publisher.calls)
         assertEquals(StudioJobStatus.PUBLISHED, published.status)
         assertTrue(published.publishedUrl.orEmpty().contains("approved"))
+    }
+
+    @Test
+    fun consequentialActionsAreWrittenToAuditLog() = runBlocking {
+        val audit = InMemoryStudioAuditLog()
+        val (pipeline, _) = pipeline(FakePublisher(), audit = audit)
+        val draft = pipeline.prepare("Audit test", 100, 0)
+        pipeline.reject(draft.id)
+
+        val eventTypes = audit.all().map { it.eventType }
+        assertTrue(eventTypes.contains("JOB_CREATED"))
+        assertTrue(eventTypes.contains("SCRIPT_REQUESTED"))
+        assertTrue(eventTypes.contains("VOICE_REQUESTED"))
+        assertTrue(eventTypes.contains("VISUALS_FETCHED"))
+        assertTrue(eventTypes.contains("AWAITING_APPROVAL"))
+        assertTrue(eventTypes.contains("OWNER_REJECTED"))
     }
 
     @Test
