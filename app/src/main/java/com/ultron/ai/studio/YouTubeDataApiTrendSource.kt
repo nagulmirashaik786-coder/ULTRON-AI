@@ -4,6 +4,7 @@ import com.ultron.studio.TrendChannelProfile
 import com.ultron.studio.TrendSource
 import com.ultron.studio.TrendTopic
 import com.ultron.studio.TrendVideo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -26,7 +27,7 @@ class YouTubeDataApiTrendSource(
     override suspend fun discoverIndia(profile: TrendChannelProfile): List<TrendTopic> =
         withContext(Dispatchers.IO) {
             if (apiKey.isBlank()) return@withContext emptyList()
-            runCatching {
+            try {
                 val language = profile.languageCode.substringBefore('-').lowercase(Locale.ROOT)
                 val popular = fetchMostPopularIndia(profile.languageCode)
                 val recent = searchRecentNiche(profile.niche, language)
@@ -35,11 +36,11 @@ class YouTubeDataApiTrendSource(
                 val recentOnly = recent.filter { isRelevant(it, profile.niche) }
                 all.map { candidate ->
                     val similar = recentOnly.filter { other ->
-                        similarity(candidate.title, other.title) >= 0.45
+                        other.videoId != candidate.videoId && similarity(candidate.title, other.title) >= 0.45
                     }
                     TrendTopic(
                         title = candidate.title,
-                        languageCode = candidate.languageCode.ifBlank { profile.languageCode },
+                        languageCode = profile.languageCode,
                         sourceVideos = (similar + candidate).distinctBy { it.videoId }.take(12),
                         recentSimilarVideoCount = similar.size,
                         saturationThreshold = saturationThreshold
@@ -47,7 +48,11 @@ class YouTubeDataApiTrendSource(
                 }.sortedWith(compareBy<TrendTopic> { it.isSaturated }.thenByDescending { topic ->
                     topic.sourceVideos.maxOfOrNull { it.viewCount ?: 0L } ?: 0L
                 })
-            }.getOrDefault(emptyList())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
         }
 
     private fun fetchMostPopularIndia(requestedLanguage: String): List<TrendVideo> {
@@ -86,7 +91,7 @@ class YouTubeDataApiTrendSource(
             val id = item.optJSONObject("id")?.optString("videoId").orEmpty()
             val snippet = item.optJSONObject("snippet") ?: return@mapNotNull null
             if (id.isBlank()) return@mapNotNull null
-            parseVideo(id, snippet, null, "")
+            parseVideo(id, snippet, null)
         }
         val ids = candidates.map { it.videoId }.take(50)
         if (ids.isEmpty()) return candidates
@@ -112,11 +117,11 @@ class YouTubeDataApiTrendSource(
             val id = item.optString("id")
             val snippet = item.optJSONObject("snippet") ?: return@mapNotNull null
             val views = item.optJSONObject("statistics")?.optString("viewCount")?.toLongOrNull()
-            parseVideo(id, snippet, views, fallbackLanguage)
+            parseVideo(id, snippet, views)
         }
     }
 
-    private fun parseVideo(id: String, snippet: JSONObject, views: Long?, fallbackLanguage: String): TrendVideo? {
+    private fun parseVideo(id: String, snippet: JSONObject, views: Long?): TrendVideo? {
         val title = snippet.optString("title").takeIf(String::isNotBlank) ?: return null
         val published = runCatching { Instant.parse(snippet.optString("publishedAt")).toEpochMilli() }
             .getOrDefault(0L)
@@ -131,7 +136,7 @@ class YouTubeDataApiTrendSource(
             channelTitle = snippet.optString("channelTitle"),
             publishedAtEpochMillis = published,
             viewCount = views,
-            languageCode = language.ifBlank { fallbackLanguage },
+            languageCode = language,
             description = snippet.optString("description"),
             tags = tags
         )
