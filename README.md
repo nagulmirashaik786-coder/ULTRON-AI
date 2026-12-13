@@ -73,3 +73,15 @@ The GitHub Actions workflow builds a debug APK. A successful build is not proof 
 - Users can enter a topic, choose Shorts or long-form, generate a structured script through the existing configured Groq-compatible provider, and keep the result in local app preferences.
 - Script generation is not video generation. Visual retrieval, voice-over export, video assembly, preview, and publishing are not yet connected; the screen states this explicitly.
 - No content is uploaded or published by this phase.
+
+
+## Studio core — Shorts-first orchestration update
+- The Android app now depends on the pure Kotlin `:studio-core` module.
+- Studio orchestration uses Kotlin coroutines; provider retry delays are injectable for deterministic tests.
+- Shorts are the default: vertical 9:16, 45 seconds by default, constrained to 30–60 seconds. Landscape long-form remains an explicit option.
+- Each generated script carries exactly three hook options. Hooks are constrained to six words, the first hook is selected by default, and changing the hook regenerates voice audio and the assembled draft before approval.
+- Word-by-word caption timing cues are passed to the video assembler contract. This is a contract only; a real FFmpeg burn-in implementation is not yet connected.
+- Per-channel daily and weekly creation caps and normalized exact-topic deduplication are enforced by the pipeline.
+- The existing in-memory store is still used. Daily/weekly caps and deduplication therefore reset when the app process/data is reset; Room persistence is still required for durable enforcement.
+- Provider contracts remain abstractions. Live Groq and ElevenLabs adapters, trend radar, stock-media retrieval, FFmpeg assembly, Room, and YouTube OAuth publishing are not yet implemented or live-tested.
+- The five original pipeline checks were expanded with tests for Shorts defaults, long-form, three hooks, hook replacement, timed caption cues, channel caps, deduplication, and injectable retry delay.
