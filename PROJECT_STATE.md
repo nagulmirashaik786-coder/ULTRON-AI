@@ -78,3 +78,17 @@ Build ULTRON as a user-controlled native Android personal AI assistant for OnePl
 - Added hook-options UI selection and persistence in the Studio screen. The UI does not yet run the full StudioPipeline or render a video.
 - Latest code commit before this documentation update: `01660bc3ce1b35e3832d2accafc97b87cd8f6083`.
 - Build/test is not yet green for the latest commits; earlier failed runs identified suspend persistence method-reference errors, which were corrected in `01660bc3...`. Verify the new commit's CI before proceeding.
+
+
+## 2026-12-13 — Multi-agent / universal builder architecture
+
+- Added `ULTRON_SUPERINTELLIGENCE_ARCHITECTURE.md` based on the owner's two reference images.
+- Defined a 12-agent target: Planner & Router, Memory & Context, Tool & Runtime Operator; six department agents (Trading, Content, Business Ops, Software Development, Research & Intelligence, Growth); Critic, Evolver and Guardian.
+- The three platform agents are inferred roles to reconcile the images' "12 AI agents" label with the six departments and three named control agents. They are explicitly documented as design additions, not source-image facts.
+- Defined the Software Development Agent's five first-class languages: TypeScript/JavaScript, Python, Kotlin, Swift and C++; HTML/CSS and SQL remain supporting technologies.
+- Specified isolated build workers, project templates, build/test/critique/fix/package/preview workflow, audit trails and approval gates.
+- Updated README with a link and truthful implementation status. This is architecture documentation only; the twelve agents and universal builder are not implemented yet.
+- Existing work to preserve: Kotlin/Compose Android app, Groq `openai/gpt-oss-120b` integration, ElevenLabs voice `ad2kkdXwJyixqq7Ihim7` using `eleven_v3`, encrypted Android Keystore credential storage, multilingual voice, local memory/task features and Creator Studio work.
+- Current feature branch head before this architecture update: `1772caee4f931b1c6c300fa098f11c9b6444e8cb`.
+- CI run `49065312455` failed before Gradle build/test. The earliest failure is in the FFmpegKitNext native build: the Freetype `apinames` executable exits with `GLIBC_PRIVATE: __nptl_change_stack_perm` symbol lookup error. Gradle setup, `assembleDebug` and `test` were skipped. Fix this environment/toolchain mismatch before treating the branch as verified.
+- The next coding batch must first fix/re-run CI and preserve the existing Studio gate. Do not start the twelve-agent implementation by replacing the current app or Studio code.
