@@ -259,7 +259,7 @@ class StudioPipeline(
         throw lastFailure ?: IllegalStateException("Provider failed without an error.")
     }
 
-    private fun assemble(job: StudioJob): String {
+    private suspend fun assemble(job: StudioJob): String {
         val script = job.script ?: error("Missing script.")
         val words = script.split(Regex("\\s+")).filter(String::isNotBlank)
         val totalMillis = job.durationSeconds * 1000L
@@ -267,16 +267,12 @@ class StudioPipeline(
         val captions = words.mapIndexed { index, word ->
             CaptionWord(word, index * step, ((index + 1) * step).coerceAtMost(totalMillis))
         }
-        return retryAssemble(job, script, captions)
-    }
-
-    private fun retryAssemble(job: StudioJob, script: String, captions: List<CaptionWord>): String {
         val audio = job.audioFile ?: error("Missing voice audio.")
-        val result = assembler.assemble(
-            VideoAssemblyInput(script, audio, job.visualFiles, job.format, job.durationSeconds, captions)
-        )
-        require(result.isNotBlank()) { "The assembler returned no video file." }
-        return result
+        return retryProvider {
+            assembler.assemble(
+                VideoAssemblyInput(script, audio, job.visualFiles, job.format, job.durationSeconds, captions)
+            ).also { require(it.isNotBlank()) { "The assembler returned no video file." } }
+        }
     }
 
     private fun composeScript(hook: String, body: String) = hook.trim() + "\\n" + body.trim()
