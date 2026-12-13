@@ -116,7 +116,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     var speechLanguage by remember { mutableStateOf(prefs.getString("voice_language", "en-IN") ?: "en-IN") }
     var languageMenuExpanded by remember { mutableStateOf(false) }
     var studioTopic by remember { mutableStateOf(prefs.getString("studio_topic", "") ?: "") }
-    var rawFootagePath by remember { mutableStateOf<String?>(null) }
+    var rawFootagePaths by remember { mutableStateOf<List<String>>(emptyList()) }
     var rawFootageName by remember { mutableStateOf<String?>(null) }
     var rawEditPrompt by remember { mutableStateOf("Cinematic edit with clean cuts and dramatic colour grading") }
     var rawEditedVideoPath by remember { mutableStateOf<String?>(null) }
@@ -133,17 +133,21 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     var studioJobs by remember { mutableStateOf<List<StudioJob>>(emptyList()) }
     var studioActiveJobId by remember { mutableStateOf<String?>(null) }
     val studioScope = rememberCoroutineScope()
-    val rawFootagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            val destination = File(context.cacheDir, "ultron_raw_" + System.currentTimeMillis() + ".mp4")
+    val rawFootagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            val imported = mutableListOf<String>()
             runCatching {
-                context.contentResolver.openInputStream(uri)?.use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
-                    ?: error("Android could not open the selected video.")
-                require(destination.exists() && destination.length() > 0L) { "The selected video is empty." }
-                rawFootagePath = destination.absolutePath
-                rawFootageName = uri.lastPathSegment?.substringAfterLast("/") ?: "Selected footage"
+                uris.forEachIndexed { index, uri ->
+                    val destination = File(context.cacheDir, "ultron_raw_${System.currentTimeMillis()}_${index}.mp4")
+                    context.contentResolver.openInputStream(uri)?.use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
+                        ?: error("Android could not open clip ${index + 1}.")
+                    require(destination.exists() && destination.length() > 0L) { "Clip ${index + 1} is empty." }
+                    imported.add(destination.absolutePath)
+                }
+                rawFootagePaths = imported
+                rawFootageName = "${imported.size} clips selected"
                 rawEditedVideoPath = null
-                studioStatus = "RAW FOOTAGE READY • WRITE AN EDITING PROMPT"
+                studioStatus = "MULTI-CLIP PROJECT READY • SET YOUR EDIT STYLE"
             }.onFailure { error -> studioStatus = "IMPORT FAILED: " + error.message }
         }
     }
@@ -370,15 +374,15 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                             rawEditing = rawEditing,
                             rawEditedVideoPath = rawEditedVideoPath,
                             onEditRawFootage = {
-                                val source = rawFootagePath
-                                if (source.isNullOrBlank()) studioStatus = "CHOOSE RAW FOOTAGE FIRST"
+                                val sources = rawFootagePaths
+                                if (sources.isEmpty()) studioStatus = "CHOOSE RAW CLIPS FIRST"
                                 else {
                                     rawEditing = true
                                     studioStatus = "EDITING YOUR RAW FOOTAGE LOCALLY..."
                                     studioScope.launch {
                                         val result = runCatching {
                                             RawFootageEditor(context).edit(
-                                                source, rawEditPrompt,
+                                                sources, rawEditPrompt,
                                                 if (studioFormat == "SHORT") VideoFormat.SHORT else VideoFormat.LONG_FORM
                                             )
                                         }
@@ -709,8 +713,8 @@ private fun StudioScreen(
             StatusPill("LOCAL RENDER", Cyan)
         }
         Divider(color = RedDim.copy(alpha = .7f))
-        Text("EDIT YOUR OWN RAW FOOTAGE", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-        Text("Choose a video from your phone. ULTRON processes that footage locally instead of searching for stock images.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+        Text("MULTI-CLIP VIDEO EDITOR", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+        Text("Select multiple videos from your phone. ULTRON joins them in the order selected and applies one consistent local edit style.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
         OutlinedButton(
             onClick = onPickRawFootage,
             modifier = Modifier.fillMaxWidth(),
@@ -719,7 +723,7 @@ private fun StudioScreen(
         ) {
             Icon(Icons.Default.VideoLibrary, null, tint = Cyan, modifier = Modifier.size(17.dp))
             Spacer(Modifier.width(7.dp))
-            Text(rawFootageName?.let { "SELECTED: " + it } ?: "CHOOSE RAW VIDEO FROM PHONE", color = White, fontSize = 9.sp)
+            Text(rawFootageName?.let { "SELECTED: " + it } ?: "CHOOSE MULTIPLE CLIPS FROM PHONE", color = White, fontSize = 9.sp)
         }
         OutlinedTextField(
             value = rawEditPrompt,
@@ -740,7 +744,7 @@ private fun StudioScreen(
             if (rawEditing) CircularProgressIndicator(Modifier.size(16.dp), color = White, strokeWidth = 2.dp)
             else Icon(Icons.Default.AutoFixHigh, null, modifier = Modifier.size(17.dp))
             Spacer(Modifier.width(7.dp))
-            Text(if (rawEditing) "EDITING RAW FOOTAGE..." else "EDIT MY RAW FOOTAGE", fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Text(if (rawEditing) "EDITING YOUR CLIPS..." else "EDIT ALL SELECTED CLIPS", fontSize = 10.sp, fontWeight = FontWeight.Black)
         }
         if (!rawEditedVideoPath.isNullOrBlank() && File(rawEditedVideoPath).exists()) {
             Text("EDITED FOOTAGE PREVIEW", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
