@@ -84,37 +84,38 @@ data class StudioJob(
 }
 
 fun interface LlmProvider {
-    fun createScript(topic: String): ScriptDraft
+    suspend fun createScript(topic: String): ScriptDraft
 }
 
 fun interface TtsProvider {
-    fun synthesize(text: String): String
+    suspend fun synthesize(text: String): String
 }
 
 fun interface VisualProvider {
-    fun fetch(topic: String): List<String>
+    suspend fun fetch(topic: String): List<String>
 }
 
 fun interface VideoAssembler {
-    fun assemble(input: VideoAssemblyInput): String
+    suspend fun assemble(input: VideoAssemblyInput): String
 }
 
 fun interface VideoPublisher {
-    fun publish(videoFile: String): String
+    suspend fun publish(videoFile: String): String
 }
 
 interface StudioJobStore {
-    fun save(job: StudioJob)
-    fun get(id: String): StudioJob?
-    fun all(): List<StudioJob>
+    suspend fun save(job: StudioJob)
+    suspend fun get(id: String): StudioJob?
+    suspend fun all(): List<StudioJob>
 }
 
 class InMemoryStudioJobStore : StudioJobStore {
+    private val mutex = Mutex()
     private val jobs = linkedMapOf<String, StudioJob>()
 
-    @Synchronized override fun save(job: StudioJob) { jobs[job.id] = job }
-    @Synchronized override fun get(id: String): StudioJob? = jobs[id]
-    @Synchronized override fun all(): List<StudioJob> = jobs.values.toList()
+    override suspend fun save(job: StudioJob) = mutex.withLock { jobs[job.id] = job }
+    override suspend fun get(id: String): StudioJob? = mutex.withLock { jobs[id] }
+    override suspend fun all(): List<StudioJob> = mutex.withLock { jobs.values.toList() }
 }
 
 class StudioPipeline(
@@ -247,7 +248,7 @@ class StudioPipeline(
         job.copy(status = StudioJobStatus.REJECTED).also(store::save)
     }
 
-    private suspend fun <T> retryProvider(block: () -> T): T {
+    private suspend fun <T> retryProvider(block: suspend () -> T): T {
         var lastFailure: Exception? = null
         repeat(maxProviderAttempts) { attempt ->
             try { return block() }
