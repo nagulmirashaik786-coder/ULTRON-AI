@@ -391,18 +391,16 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                             },
                             onGenerate = {
                                 val topic = studioTopic.trim()
-                                val budgetCents = ((studioBudgetUsd.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
+                                val budgetCents = 0L
                                 if (topic.isBlank()) {
                                     studioStatus = "ENTER A VIDEO TOPIC FIRST"
                                 } else if (!HybridBrain.config(context).hasKey) {
-                                    studioStatus = "GROQ API KEY REQUIRED — OPEN AI SETTINGS"
-                                } else if (budgetCents <= 0L) {
-                                    studioStatus = "SET A POSITIVE USD BUDGET CAP BEFORE GENERATION"
+                                    studioStatus = "GROQ FREE-TIER API KEY REQUIRED — OPEN AI SETTINGS"
                                 } else if ((studioDailyCap.toIntOrNull() ?: 0) <= 0 || (studioWeeklyCap.toIntOrNull() ?: 0) < (studioDailyCap.toIntOrNull() ?: 0)) {
                                     studioStatus = "WEEKLY CAP MUST BE AT LEAST THE DAILY CAP"
                                 } else {
                                     studioGenerating = true
-                                    studioStatus = "PREPARING DRAFT • API SPEND LIMITED TO THE CAP YOU SET"
+                                    studioStatus = "FREE MODE • SCRIPT API + ON-DEVICE VOICE + LOCAL RENDER"
                                     studioScope.launch {
                                         val daily = studioDailyCap.toIntOrNull() ?: 0
                                         val weekly = studioWeeklyCap.toIntOrNull() ?: 0
@@ -686,23 +684,12 @@ private fun StudioScreen(
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF49313A), focusedTextColor = White, unfocusedTextColor = White)
             )
         }
-        Text("MAXIMUM API BUDGET  •  USD", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        OutlinedTextField(
-            value = budgetUsd, onValueChange = { value -> if (value.matches(Regex("^\\d{0,3}(\\.\\d{0,2})?$"))) onBudgetUsdChange(value) },
-            modifier = Modifier.fillMaxWidth(), singleLine = true,
-            leadingIcon = { Text("\$", color = Red, fontWeight = FontWeight.Bold) },
-            placeholder = { Text("0.20", color = Muted) },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF49313A),
-                focusedTextColor = White, unfocusedTextColor = White, cursorColor = Red,
-                focusedContainerColor = Void.copy(alpha = .7f), unfocusedContainerColor = Void.copy(alpha = .7f)
-            )
-        )
-        Text("Tap Generate to approve API usage up to this cap. ElevenLabs v3 reference API rate is $0.08 per 1,000 characters; the cap is an estimate, not a billing guarantee. Local rendering and Wikimedia CC0/Public Domain images add no API charge. ElevenLabs Free plan does not grant commercial rights for monetized content. No upload happens here.",
+        Text("ZERO-COST CREATOR MODE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("Voice-over uses the phone's Android Text-to-Speech engine. Audio and video are rendered locally; no ElevenLabs paid request is made. Script generation still uses your configured Groq API key and is subject to its free-tier limits. Wikimedia Commons images are limited to CC0 / Public Domain. No upload happens here.",
             color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
         Button(
             onClick = onGenerate,
-            enabled = !generating && topic.isNotBlank() && (budgetUsd.toDoubleOrNull() ?: 0.0) > 0.0,
+            enabled = !generating && topic.isNotBlank(),
             modifier = Modifier.fillMaxWidth().height(48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Red, disabledContainerColor = RedDim),
             shape = RoundedCornerShape(12.dp)
@@ -710,7 +697,7 @@ private fun StudioScreen(
             if (generating) CircularProgressIndicator(Modifier.size(17.dp), color = White, strokeWidth = 2.dp)
             else Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(17.dp))
             Spacer(Modifier.width(8.dp))
-            Text(if (generating) "PREPARING VIDEO DRAFT..." else "GENERATE • CAP \$${budgetUsd}", fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+            Text(if (generating) "PREPARING VIDEO DRAFT..." else "GENERATE FREE VIDEO", fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(if (generating) Cyan else Red))
@@ -742,7 +729,7 @@ private fun StudioScreen(
         if (activeJob != null) {
             Divider(color = RedDim.copy(alpha = .7f))
             Text("SELECTED JOB  •  ${activeJob.status.name}", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-            Text("ESTIMATED SPEND  \$${"%.2f".format(Locale.US, activeJob.estimatedCostMinor / 100.0)}  /  CAP  \$${"%.2f".format(Locale.US, activeJob.budgetLimitMinor / 100.0)}",
+            Text("API SPEND  \$0.00  •  LOCAL VOICE + RENDER",
                 color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             val jobError = activeJob.error
             if (!jobError.isNullOrBlank()) Text(jobError, color = Red, fontSize = 9.sp)
