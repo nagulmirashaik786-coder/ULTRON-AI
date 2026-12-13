@@ -145,7 +145,8 @@ class StudioPipeline(
     private val idFactory: () -> String = { UUID.randomUUID().toString() },
     private val clock: () -> Long = System::currentTimeMillis,
     private val maxProviderAttempts: Int = 2,
-    private val sleeper: suspend (Long) -> Unit = { delay(it) }
+    private val sleeper: suspend (Long) -> Unit = { delay(it) },
+    private val audit: StudioAuditLog = InMemoryStudioAuditLog()
 ) {
     private val mutex = Mutex()
 
@@ -191,13 +192,17 @@ class StudioPipeline(
                 lastDayCount >= request.cadence.dailyLimit -> "Daily channel video cap reached."
                 else -> "Weekly channel video cap reached."
             }
-            return@withLock job.copy(status = StudioJobStatus.FAILED, error = reason).persist()
+            val blocked = job.copy(status = StudioJobStatus.FAILED, error = reason).persist()
+            record(blocked, if (duplicate) "DUPLICATE_BLOCKED" else "CHANNEL_CAP_BLOCKED", reason)
+            return@withLock blocked
         }
 
         store.save(job)
         var current = job
         try {
+            record(job, "JOB_CREATED", "format=${job.format.name}; aspect=${job.aspectRatio}; budget_usd_cents=${job.budgetLimitMinor}")
             current = job.copy(status = StudioJobStatus.GENERATING_SCRIPT).persist()
+            record(current, "SCRIPT_REQUESTED", "model=Groq; format=${current.format.name}")
             val draft = llm.createScript(current.topic, current.format, current.durationSeconds)
             current = current.copy(
                 status = StudioJobStatus.GENERATING_VOICE,
@@ -206,6 +211,7 @@ class StudioPipeline(
                 selectedHookIndex = 0,
                 script = composeScript(draft.hookOptions[0], draft.body)
             ).persist()
+            record(current, "SCRIPT_GENERATED", "hook_options=${draft.hookOptions.size}; voiceover_chars=${current.script.orEmpty().length}")
 
             val voiceText = current.script.orEmpty()
             val voiceEstimate = tts.estimateCostMinor(voiceText)
@@ -215,21 +221,28 @@ class StudioPipeline(
                 "Voice-over estimate exceeds this video's approved budget cap."
             }
             current = current.copy(estimatedCostMinor = projectedCost).persist()
+            record(current, "VOICE_REQUESTED", "model=eleven_v3; estimated_total_usd_cents=$projectedCost")
             val voiceover = tts.synthesize(voiceText)
             current = current.copy(
                 status = StudioJobStatus.FETCHING_VISUALS,
                 audioFile = voiceover.audioFile,
                 captions = voiceover.captions
             ).persist()
+            record(current, "VOICE_GENERATED", "word_timings=${voiceover.captions.size}")
 
             val assets = retryProvider { visuals.fetch(current.topic) }.filter { it.localPath.isNotBlank() && it.sourcePageUrl.isNotBlank() && it.licenseName.isNotBlank() }
             require(assets.isNotEmpty()) { "No usable openly licensed visual assets were returned." }
             current = current.copy(status = StudioJobStatus.ASSEMBLING, visualAssets = assets).persist()
+            record(current, "VISUALS_FETCHED", "asset_count=${assets.size}; licenses=${assets.map { it.licenseName }.distinct().joinToString(",")}")
 
             val video = assemble(current)
-            current.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
+            current = current.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
+            record(current, "AWAITING_APPROVAL", "video_ready=true; publish_not_started=true")
+            current
         } catch (failure: Exception) {
-            current.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Studio generation failed.").persist()
+            val failed = current.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Studio generation failed.").persist()
+            record(failed, "GENERATION_FAILED", failed.error.orEmpty())
+            failed
         }
     }
 
@@ -251,6 +264,8 @@ class StudioPipeline(
             script = script,
             estimatedCostMinor = job.estimatedCostMinor + additionalCost
         ).persist()
+        record(current, "HOOK_SELECTED", "selected_hook_index=$hookIndex; additional_usd_cents=$additionalCost")
+        record(current, "VOICE_REQUESTED", "model=eleven_v3; hook_rebuild=true")
         return@withLock try {
             val voiceover = tts.synthesize(script)
             current = current.copy(
@@ -258,11 +273,15 @@ class StudioPipeline(
                 audioFile = voiceover.audioFile,
                 captions = voiceover.captions
             ).persist()
+            record(current, "VOICE_GENERATED", "word_timings=${voiceover.captions.size}; hook_rebuild=true")
             val video = assemble(current)
-            current.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
+            current = current.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
+            record(current, "VIDEO_REBUILT", "awaiting_approval=true")
+            current
         } catch (failure: Exception) {
-            current.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Hook update failed.")
-                .persist()
+            val failed = current.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Hook update failed.").persist()
+            record(failed, "HOOK_REBUILD_FAILED", failed.error.orEmpty())
+            failed
         }
     }
 
@@ -273,14 +292,18 @@ class StudioPipeline(
         }
         val video = job.videoFile?.takeIf(String::isNotBlank)
             ?: throw IllegalStateException("The draft has no assembled video file.")
+        record(job, "OWNER_APPROVED", "explicit_approval=true")
         var current = job.copy(status = StudioJobStatus.APPROVED).persist()
         current = current.copy(status = StudioJobStatus.PUBLISHING).persist()
+        record(current, "PUBLISHING_STARTED", "publisher=YouTube")
         try {
-            current.copy(status = StudioJobStatus.PUBLISHED, publishedUrl = publisher.publish(video))
-                .persist()
+            current = current.copy(status = StudioJobStatus.PUBLISHED, publishedUrl = publisher.publish(video)).persist()
+            record(current, "PUBLISHED", "url=${current.publishedUrl.orEmpty()}")
+            current
         } catch (failure: Exception) {
-            current.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Publishing failed.")
-                .persist()
+            val failed = current.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Publishing failed.").persist()
+            record(failed, "PUBLISH_FAILED", failed.error.orEmpty())
+            failed
         }
     }
 
@@ -289,7 +312,20 @@ class StudioPipeline(
         check(job.status == StudioJobStatus.AWAITING_APPROVAL) {
             "Only a draft awaiting approval can be rejected."
         }
+        record(job, "OWNER_REJECTED", "explicit_rejection=true")
         job.copy(status = StudioJobStatus.REJECTED).persist()
+    }
+
+    private suspend fun record(job: StudioJob, eventType: String, details: String) {
+        audit.append(
+            StudioAuditEvent(
+                jobId = job.id,
+                channelId = job.channelId,
+                eventType = eventType,
+                details = details,
+                createdAtEpochMillis = clock()
+            )
+        )
     }
 
     private suspend fun StudioJob.persist(): StudioJob {
