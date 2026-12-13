@@ -85,3 +85,10 @@ The GitHub Actions workflow builds a debug APK. A successful build is not proof 
 - The existing in-memory store is still used. Daily/weekly caps and deduplication therefore reset when the app process/data is reset; Room persistence is still required for durable enforcement.
 - Provider contracts remain abstractions. Live Groq and ElevenLabs adapters, trend radar, stock-media retrieval, FFmpeg assembly, Room, and YouTube OAuth publishing are not yet implemented or live-tested.
 - The five original pipeline checks were expanded with tests for Shorts defaults, long-form, three hooks, hook replacement, timed caption cues, channel caps, deduplication, and injectable retry delay.
+
+
+## Persistent Studio jobs and review hooks
+- Studio provider and job-store interfaces are coroutine-native.
+- Android app includes a Room-backed `studio_jobs` store with channel/time indexing; the Studio pipeline can use it for durable job history and quota enforcement.
+- Studio script review includes a three-option hook picker. The core pipeline regenerates TTS and reassembles when a hook is changed.
+- The Studio UI still generates a script only. It does not yet invoke the full StudioPipeline, so hook selection in the current UI is a script-review selection, not a rendered-video re-render.
