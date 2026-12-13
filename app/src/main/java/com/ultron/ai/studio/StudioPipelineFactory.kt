@@ -17,6 +17,7 @@ fun createStudioPipeline(
         assembler = FfmpegKitNextAssembler(appContext),
         publisher = publisher,
         store = createRoomStudioJobStore(appContext),
-        audit = createRoomStudioAuditLog(appContext)
+        audit = createRoomStudioAuditLog(appContext),
+        learning = createRoomStudioLearningLog(appContext)
     )
 }
