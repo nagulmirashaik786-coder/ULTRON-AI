@@ -821,8 +821,6 @@ private fun StudioScreen(
     }
 }
 
-@Composable
-
 private fun saveVideoToGallery(context: Context, sourcePath: String): String {
     val source = File(sourcePath)
     require(source.exists() && source.isFile && source.length() > 0L) { "Rendered video file was not found." }
@@ -850,6 +848,7 @@ private fun saveVideoToGallery(context: Context, sourcePath: String): String {
     }
 }
 
+@Composable
 private fun StudioVideoPreview(path: String, vertical: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val videoView = remember(path) {
