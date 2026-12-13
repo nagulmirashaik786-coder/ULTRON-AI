@@ -32,7 +32,8 @@ class StudioPipelineTest {
         sleeper: suspend (Long) -> Unit = {},
         tts: TtsProvider = TtsProvider { VoiceoverResult("/tmp/voice.mp3", listOf(CaptionWord("spoken", 0, 350))) },
         assembler: VideoAssembler = VideoAssembler { _ -> "/tmp/draft.mp4" },
-        audit: InMemoryStudioAuditLog = InMemoryStudioAuditLog()
+        audit: InMemoryStudioAuditLog = InMemoryStudioAuditLog(),
+        learning: InMemoryStudioLearningLog = InMemoryStudioLearningLog()
     ) = StudioPipeline(
         llm = LlmProvider { topic, _, _ -> ScriptDraft("A careful, reviewable script about $topic.", hooks) },
         tts = tts,
@@ -43,7 +44,8 @@ class StudioPipelineTest {
         idFactory = { "job-test-${jobIds.incrementAndGet()}" },
         clock = clock,
         sleeper = sleeper,
-        audit = audit
+        audit = audit,
+        learning = learning
     ) to store
 
     @Test
@@ -225,6 +227,17 @@ class StudioPipelineTest {
         assertEquals(1, publisher.calls)
         assertEquals(StudioJobStatus.PUBLISHED, published.status)
         assertTrue(published.publishedUrl.orEmpty().contains("approved"))
+    }
+
+    @Test
+    fun ownerDecisionsAreStoredAsLearningRecordsNotTraining() = runBlocking {
+        val learning = InMemoryStudioLearningLog()
+        val (pipeline, _) = pipeline(FakePublisher(), learning = learning)
+        val draft = pipeline.prepare("Feedback test", 100, 0)
+        pipeline.reject(draft.id)
+        val types = learning.all().map { it.eventType }
+        assertTrue(types.contains("DRAFT_READY"))
+        assertTrue(types.contains("OWNER_REJECTED"))
     }
 
     @Test
