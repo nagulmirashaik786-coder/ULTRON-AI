@@ -76,11 +76,11 @@ class WikimediaCommonsVisualProvider(private val context: Context) : VisualProvi
         // URLs are reference links, not visual subjects. Strip them before tokenizing.
         // Instagram currently does not expose reliable public reel media through this provider.
         val withoutUrls = topic
-            .replace(Regex("(?i)https?://\\\\S+|www\\\\.\\\\S+"), " ")
-            .replace(Regex("(?i)\\\\binstagram\\\\s+com\\\\b"), " ")
+            .replace(Regex("(?i)https?://\\S+|www\\.\\S+"), " ")
+            .replace(Regex("(?i)\\binstagram\\s+com\\b"), " ")
         val normalized = withoutUrls.lowercase(Locale.ROOT)
-            .replace(Regex("[^\\\\p{L}\\\\p{N} ]"), " ")
-            .replace(Regex("\\\\s+"), " ")
+            .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+            .replace(Regex("\\s+"), " ")
             .trim()
         val stopWords = setOf(
             "create", "make", "generate", "video", "beautiful", "best", "wonderful",
