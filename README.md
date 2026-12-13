@@ -92,3 +92,14 @@ The GitHub Actions workflow builds a debug APK. A successful build is not proof 
 - Android app includes a Room-backed `studio_jobs` store with channel/time indexing; the Studio pipeline can use it for durable job history and quota enforcement.
 - Studio script review includes a three-option hook picker. The core pipeline regenerates TTS and reassembles when a hook is changed.
 - The Studio UI still generates a script only. It does not yet invoke the full StudioPipeline, so hook selection in the current UI is a script-review selection, not a rendered-video re-render.
+
+
+## ULTRON multi-agent and universal project-builder target
+
+See [ULTRON_SUPERINTELLIGENCE_ARCHITECTURE.md](ULTRON_SUPERINTELLIGENCE_ARCHITECTURE.md) for the full design derived from the supplied reference images.
+
+- Target architecture: twelve agents across six departments, plus central planning/context/runtime services and the Critic, Evolver and Guardian quality/safety loop.
+- Software Development Agent target: build websites, web apps, Android/iOS apps, APIs, automation, dashboards and other supported software projects.
+- First-class languages: TypeScript/JavaScript, Python, Kotlin, Swift and C++; HTML/CSS, SQL and project configuration are supporting technologies.
+- Project generation must use isolated build workers, automated tests, build logs and artifact previews; unsupported toolchains must be reported honestly.
+- This is a documented target, not a claim that all twelve agents or language toolchains are already implemented.
