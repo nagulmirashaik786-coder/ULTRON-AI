@@ -99,7 +99,12 @@ class LocalAndroidStudioTtsProvider(private val context: Context) : TtsProvider 
                                 engine.shutdown()
                                 return@TextToSpeech
                             }
-                            engine.setSpeechRate(0.92f)
+                            val preferredVoice = engine.voices
+                                ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
+                                ?.maxByOrNull { voice -> (if (voice.locale.country == "IN") 1000 else 0) + voice.quality }
+                            if (preferredVoice != null) engine.voice = preferredVoice
+                            engine.setPitch(0.96f)
+                            engine.setSpeechRate(0.98f)
                             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                                 override fun onStart(id: String?) = Unit
                                 override fun onDone(id: String?) {
