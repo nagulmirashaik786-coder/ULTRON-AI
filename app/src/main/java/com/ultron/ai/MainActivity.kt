@@ -130,8 +130,16 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     }
     LaunchedEffect(tab) {
         if (tab == "STUDIO") {
-            studioJobs = runCatching { studioStore.all() }.getOrDefault(emptyList())
-            if (studioActiveJobId == null) studioActiveJobId = studioJobs.firstOrNull()?.id
+            val loadedJobs = runCatching { studioStore.all() }.getOrDefault(emptyList())
+            studioJobs = loadedJobs
+            val active = loadedJobs.firstOrNull { it.id == studioActiveJobId } ?: loadedJobs.firstOrNull()
+            if (active != null) {
+                studioActiveJobId = active.id
+                studioDraft = active.script.orEmpty()
+                studioHookOptions = active.hookOptions
+                studioSelectedHook = active.selectedHookIndex
+                studioStatus = active.error ?: active.status.name
+            }
         }
     }
     fun persistTasks() {
