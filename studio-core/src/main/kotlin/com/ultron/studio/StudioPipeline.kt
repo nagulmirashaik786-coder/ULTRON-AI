@@ -168,12 +168,12 @@ class StudioPipeline(
                 lastDayCount >= request.cadence.dailyLimit -> "Daily channel video cap reached."
                 else -> "Weekly channel video cap reached."
             }
-            return@withLock job.copy(status = StudioJobStatus.FAILED, error = reason).also(store::save)
+            return@withLock job.copy(status = StudioJobStatus.FAILED, error = reason).persist()
         }
 
         store.save(job)
         try {
-            var current = job.copy(status = StudioJobStatus.GENERATING_SCRIPT).also(store::save)
+            var current = job.copy(status = StudioJobStatus.GENERATING_SCRIPT).persist()
             val draft = retryProvider { llm.createScript(current.topic) }
             current = current.copy(
                 status = StudioJobStatus.GENERATING_VOICE,
@@ -181,21 +181,21 @@ class StudioPipeline(
                 hookOptions = draft.hookOptions,
                 selectedHookIndex = 0,
                 script = composeScript(draft.hookOptions[0], draft.body)
-            ).also(store::save)
+            ).persist()
 
             val audio = retryProvider { tts.synthesize(current.script.orEmpty()) }
                 .also { require(it.isNotBlank()) { "The voice provider returned no audio file." } }
-            current = current.copy(status = StudioJobStatus.FETCHING_VISUALS, audioFile = audio).also(store::save)
+            current = current.copy(status = StudioJobStatus.FETCHING_VISUALS, audioFile = audio).persist()
 
             val assets = retryProvider { visuals.fetch(current.topic) }.filter(String::isNotBlank)
             require(assets.isNotEmpty()) { "No usable visual assets were returned." }
-            current = current.copy(status = StudioJobStatus.ASSEMBLING, visualFiles = assets).also(store::save)
+            current = current.copy(status = StudioJobStatus.ASSEMBLING, visualFiles = assets).persist()
 
             val video = assemble(current)
-            current.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).also(store::save)
+            current.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
         } catch (failure: Exception) {
             job.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Studio generation failed.")
-                .also(store::save)
+                .persist()
         }
     }
 
@@ -213,12 +213,12 @@ class StudioPipeline(
             val updated = job.copy(
                 status = StudioJobStatus.ASSEMBLING, selectedHookIndex = hookIndex,
                 script = script, audioFile = audio
-            ).also(store::save)
+            ).persist()
             val video = assemble(updated)
-            updated.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).also(store::save)
+            updated.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
         } catch (failure: Exception) {
             job.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Hook update failed.")
-                .also(store::save)
+                .persist()
         }
     }
 
@@ -229,14 +229,14 @@ class StudioPipeline(
         }
         val video = job.videoFile?.takeIf(String::isNotBlank)
             ?: throw IllegalStateException("The draft has no assembled video file.")
-        var current = job.copy(status = StudioJobStatus.APPROVED).also(store::save)
-        current = current.copy(status = StudioJobStatus.PUBLISHING).also(store::save)
+        var current = job.copy(status = StudioJobStatus.APPROVED).persist()
+        current = current.copy(status = StudioJobStatus.PUBLISHING).persist()
         try {
             current.copy(status = StudioJobStatus.PUBLISHED, publishedUrl = publisher.publish(video))
-                .also(store::save)
+                .persist()
         } catch (failure: Exception) {
             current.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Publishing failed.")
-                .also(store::save)
+                .persist()
         }
     }
 
@@ -245,7 +245,12 @@ class StudioPipeline(
         check(job.status == StudioJobStatus.AWAITING_APPROVAL) {
             "Only a draft awaiting approval can be rejected."
         }
-        job.copy(status = StudioJobStatus.REJECTED).also(store::save)
+        job.copy(status = StudioJobStatus.REJECTED).persist()
+    }
+
+    private suspend fun StudioJob.persist(): StudioJob {
+        store.save(this)
+        return this
     }
 
     private suspend fun <T> retryProvider(block: suspend () -> T): T {
