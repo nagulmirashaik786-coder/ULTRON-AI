@@ -16,6 +16,7 @@ fun createStudioPipeline(
         visuals = WikimediaCommonsVisualProvider(appContext),
         assembler = FfmpegKitNextAssembler(appContext),
         publisher = publisher,
-        store = createRoomStudioJobStore(appContext)
+        store = createRoomStudioJobStore(appContext),
+        audit = createRoomStudioAuditLog(appContext)
     )
 }
