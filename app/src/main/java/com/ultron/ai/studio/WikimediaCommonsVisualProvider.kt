@@ -83,7 +83,8 @@ class WikimediaCommonsVisualProvider(private val context: Context) : VisualProvi
             .replace(Regex("\\s+"), " ")
             .trim()
         val stopWords = setOf(
-            "create", "make", "generate", "video", "beautiful", "best", "wonderful",
+            // Generic UI/sample commands and common typing mistakes are not visual subjects.
+            "create", "make", "generate", "genrate", "genarate", "generte", "video", "sample", "demo", "test", "example", "beautiful", "best", "wonderful",
             "explaining", "explain", "about", "your", "you", "the", "a", "an", "of",
             "for", "with", "please", "minute", "minutes", "short", "youtube", "show",
             "inspire", "inspired", "inspiration", "same", "like", "this", "that", "reel",
@@ -91,8 +92,11 @@ class WikimediaCommonsVisualProvider(private val context: Context) : VisualProvi
         )
         val words = normalized.split(" ").filter { it.isNotBlank() && it !in stopWords }
         val subject = words.joinToString(" ").trim()
+        require(subject.isNotBlank() || words.isEmpty()) {
+            "Please enter the actual video subject, not just 'generate sample'. Example: 'cinematic motorcycle edit', 'space documentary', or 'healthy breakfast recipe'."
+        }
         require(subject.isNotBlank()) {
-            "I found an Instagram/reference link, but could not read the reel's subject. Enter a short topic describing what appears in the reel (for example, 'cinematic motorcycle edit'), then generate again."
+            "I could not identify a visual subject. Describe what the video should show, for example 'cinematic motorcycle edit'."
         }
 
         val candidates = linkedSetOf<String>()
