@@ -100,10 +100,12 @@ data class StudioJob(
 
 fun interface LlmProvider {
     suspend fun createScript(topic: String): ScriptDraft
+    fun estimateCostMinor(topic: String): Long = 0L
 }
 
 fun interface TtsProvider {
     suspend fun synthesize(text: String): VoiceoverResult
+    fun estimateCostMinor(text: String): Long = 0L
 }
 
 fun interface VisualProvider {
@@ -159,12 +161,18 @@ class StudioPipeline(
         require(estimatedCostMinor <= budgetLimitMinor) {
             "Estimated cost exceeds this video's budget limit."
         }
+        val llmEstimate = llm.estimateCostMinor(topic.trim())
+        require(llmEstimate >= 0L) { "LLM cost estimate cannot be negative." }
+        val initialEstimate = estimatedCostMinor + llmEstimate
+        require(initialEstimate <= budgetLimitMinor) {
+            "LLM estimate exceeds this video's budget limit."
+        }
         require(maxProviderAttempts >= 1) { "At least one provider attempt is required." }
 
         val now = clock()
         val job = StudioJob(
             id = idFactory(), topic = topic.trim(), budgetLimitMinor = budgetLimitMinor,
-            estimatedCostMinor = estimatedCostMinor, status = StudioJobStatus.QUEUED,
+            estimatedCostMinor = initialEstimate, status = StudioJobStatus.QUEUED,
             channelId = request.channelId, format = request.format,
             aspectRatio = request.format.aspectRatio, durationSeconds = request.durationSeconds,
             createdAtEpochMillis = now
@@ -187,9 +195,10 @@ class StudioPipeline(
         }
 
         store.save(job)
+        var current = job
         try {
-            var current = job.copy(status = StudioJobStatus.GENERATING_SCRIPT).persist()
-            val draft = retryProvider { llm.createScript(current.topic) }
+            current = job.copy(status = StudioJobStatus.GENERATING_SCRIPT).persist()
+            val draft = llm.createScript(current.topic)
             current = current.copy(
                 status = StudioJobStatus.GENERATING_VOICE,
                 scriptBody = draft.body,
@@ -198,7 +207,15 @@ class StudioPipeline(
                 script = composeScript(draft.hookOptions[0], draft.body)
             ).persist()
 
-            val voiceover = retryProvider { tts.synthesize(current.script.orEmpty()) }
+            val voiceText = current.script.orEmpty()
+            val voiceEstimate = tts.estimateCostMinor(voiceText)
+            require(voiceEstimate >= 0L) { "TTS cost estimate cannot be negative." }
+            val projectedCost = current.estimatedCostMinor + voiceEstimate
+            require(projectedCost <= current.budgetLimitMinor) {
+                "Voice-over estimate exceeds this video's approved budget cap."
+            }
+            current = current.copy(estimatedCostMinor = projectedCost).persist()
+            val voiceover = tts.synthesize(voiceText)
             current = current.copy(
                 status = StudioJobStatus.FETCHING_VISUALS,
                 audioFile = voiceover.audioFile,
@@ -212,8 +229,7 @@ class StudioPipeline(
             val video = assemble(current)
             current.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
         } catch (failure: Exception) {
-            job.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Studio generation failed.")
-                .persist()
+            current.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Studio generation failed.").persist()
         }
     }
 
@@ -226,10 +242,15 @@ class StudioPipeline(
         if (hookIndex == job.selectedHookIndex) return@withLock job
         val script = composeScript(job.hookOptions[hookIndex], job.scriptBody.orEmpty())
         return@withLock try {
-            val voiceover = retryProvider { tts.synthesize(script) }
+            val additionalCost = tts.estimateCostMinor(script)
+            require(additionalCost >= 0L && job.estimatedCostMinor + additionalCost <= job.budgetLimitMinor) {
+                "Changing this hook would exceed the approved budget cap."
+            }
+            val voiceover = tts.synthesize(script)
             val updated = job.copy(
                 status = StudioJobStatus.ASSEMBLING, selectedHookIndex = hookIndex,
-                script = script, audioFile = voiceover.audioFile, captions = voiceover.captions
+                script = script, estimatedCostMinor = job.estimatedCostMinor + additionalCost,
+                audioFile = voiceover.audioFile, captions = voiceover.captions
             ).persist()
             val video = assemble(updated)
             updated.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
