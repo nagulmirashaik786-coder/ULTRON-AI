@@ -29,7 +29,7 @@ class StudioPipelineTest {
         clock: () -> Long = { 1_000_000L },
         sleeper: suspend (Long) -> Unit = {},
         tts: TtsProvider = TtsProvider { "/tmp/voice.mp3" },
-        assembler: VideoAssembler = VideoAssembler { "/tmp/draft.mp4" }
+        assembler: VideoAssembler = VideoAssembler { _ -> "/tmp/draft.mp4" }
     ) = StudioPipeline(
         llm = LlmProvider { ScriptDraft("A careful, reviewable script about $it.", hooks) },
         tts = tts,
@@ -74,7 +74,7 @@ class StudioPipelineTest {
         val (pipeline, _) = pipeline(
             FakePublisher(),
             tts = TtsProvider { voiceCalls++; "/tmp/voice-$voiceCalls.mp3" },
-            assembler = VideoAssembler { "/tmp/video-${it.script.hashCode()}.mp4" }
+            assembler = VideoAssembler { input -> "/tmp/video-${input.script.hashCode()}.mp4" }
         )
         val draft = pipeline.prepare("Clean energy", 100, 0)
 
@@ -124,7 +124,6 @@ class StudioPipelineTest {
 
     @Test
     fun dailyChannelCapBlocksAdditionalJobBeforeProviders() = runBlocking {
-        var llmCalls = 0
         val store = InMemoryStudioJobStore()
         val (pipeline, _) = pipeline(FakePublisher(), store, clock = { 10_000_000L })
         val first = pipeline.prepare("Topic one", 100, 0, StudioRequest(cadence = ChannelCadence(1, 5)))
@@ -190,7 +189,7 @@ class StudioPipelineTest {
             llm = LlmProvider { providerCalled = true; ScriptDraft("script", hooks) },
             tts = TtsProvider { "audio" },
             visuals = VisualProvider { listOf("visual") },
-            assembler = VideoAssembler { "video" },
+            assembler = VideoAssembler { _ -> "video" },
             publisher = publisher,
             store = InMemoryStudioJobStore(),
             sleeper = {}
