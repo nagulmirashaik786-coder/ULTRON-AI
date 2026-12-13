@@ -99,8 +99,8 @@ data class StudioJob(
 }
 
 fun interface LlmProvider {
-    suspend fun createScript(topic: String): ScriptDraft
-    fun estimateCostMinor(topic: String): Long = 0L
+    suspend fun createScript(topic: String, format: VideoFormat, durationSeconds: Int): ScriptDraft
+    fun estimateCostMinor(topic: String, format: VideoFormat, durationSeconds: Int): Long = 0L
 }
 
 fun interface TtsProvider {
@@ -161,7 +161,7 @@ class StudioPipeline(
         require(estimatedCostMinor <= budgetLimitMinor) {
             "Estimated cost exceeds this video's budget limit."
         }
-        val llmEstimate = llm.estimateCostMinor(topic.trim())
+        val llmEstimate = llm.estimateCostMinor(topic.trim(), request.format, request.durationSeconds)
         require(llmEstimate >= 0L) { "LLM cost estimate cannot be negative." }
         val initialEstimate = estimatedCostMinor + llmEstimate
         require(initialEstimate <= budgetLimitMinor) {
@@ -198,7 +198,7 @@ class StudioPipeline(
         var current = job
         try {
             current = job.copy(status = StudioJobStatus.GENERATING_SCRIPT).persist()
-            val draft = llm.createScript(current.topic)
+            val draft = llm.createScript(current.topic, current.format, current.durationSeconds)
             current = current.copy(
                 status = StudioJobStatus.GENERATING_VOICE,
                 scriptBody = draft.body,
