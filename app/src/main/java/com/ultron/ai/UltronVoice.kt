@@ -10,6 +10,9 @@ import android.util.Base64
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.ultron.studio.CaptionWord
+import com.ultron.studio.VoiceoverResult
+import kotlin.math.roundToLong
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -67,6 +70,95 @@ object UltronVoice {
     }
 
     fun hasSavedKey(context: Context): Boolean = readKey(context).isNotBlank()
+
+    /** Generates Studio audio and uses ElevenLabs character alignment to create real word timings. */
+    suspend fun synthesizeWithAlignment(context: Context, text: String): VoiceoverResult {
+        require(text.isNotBlank()) { "Voice-over text cannot be blank." }
+        require(text.length <= 5000) { "Eleven v3 supports up to 5,000 characters per generation." }
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val voiceId = prefs.getString("voice_id", OFFICIAL_VOICE_ID).orEmpty()
+        val key = readKey(context)
+        require(voiceId.isNotBlank()) { "ElevenLabs voice ID is not configured." }
+        require(key.isNotBlank()) { "ElevenLabs key is not saved. Configure it once in AI Settings." }
+
+        return withContext(Dispatchers.IO) {
+            val connection = URL("https://api.elevenlabs.io/v1/text-to-speech/$voiceId/with-timestamps")
+                .openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 15000
+                connection.readTimeout = 60000
+                connection.doOutput = true
+                connection.setRequestProperty("xi-api-key", key)
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setRequestProperty("Accept", "application/json")
+                val body = JSONObject()
+                    .put("text", text)
+                    .put("model_id", "eleven_v3")
+                    .put("voice_settings", JSONObject()
+                        .put("stability", 0.48)
+                        .put("similarity_boost", 0.82)
+                        .put("style", 0.30)
+                        .put("use_speaker_boost", true))
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    throw IllegalStateException("ElevenLabs HTTP $code: ${detail.take(220)}")
+                }
+                val response = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val audio = Base64.decode(response.getString("audio_base64"), Base64.DEFAULT)
+                val alignment = response.optJSONObject("alignment")
+                    ?: throw IllegalStateException("ElevenLabs returned no character alignment.")
+                val characters = alignment.optJSONArray("characters")
+                    ?: throw IllegalStateException("ElevenLabs alignment contains no characters.")
+                val starts = alignment.optJSONArray("character_start_times_seconds")
+                    ?: throw IllegalStateException("ElevenLabs alignment contains no start times.")
+                val ends = alignment.optJSONArray("character_end_times_seconds")
+                    ?: throw IllegalStateException("ElevenLabs alignment contains no end times.")
+                val captions = mutableListOf<CaptionWord>()
+                val word = StringBuilder()
+                var wordStart: Long? = null
+                var wordEnd = 0L
+                fun flushWord() {
+                    if (word.isNotEmpty()) {
+                        captions += CaptionWord(word.toString(), wordStart ?: wordEnd, wordEnd)
+                        word.clear()
+                        wordStart = null
+                    }
+                }
+                val count = minOf(characters.length(), starts.length(), ends.length())
+                for (index in 0 until count) {
+                    val character = characters.optString(index)
+                    val start = (starts.optDouble(index) * 1000.0).roundToLong()
+                    val end = (ends.optDouble(index) * 1000.0).roundToLong()
+                    if (character.isBlank()) {
+                        flushWord()
+                    } else {
+                        if (wordStart == null) wordStart = start
+                        word.append(character)
+                        wordEnd = end.coerceAtLeast(start)
+                    }
+                }
+                flushWord()
+                check(captions.isNotEmpty()) { "ElevenLabs returned empty word-level alignment." }
+
+                val outputDir = File(context.filesDir, "studio/audio")
+                check(outputDir.exists() || outputDir.mkdirs()) { "Could not create Studio audio directory." }
+                val output = File.createTempFile("ultron_studio_voice_", ".mp3", outputDir)
+                try {
+                    output.writeBytes(audio)
+                    check(output.length() > 0L) { "ElevenLabs returned an empty audio file." }
+                    VoiceoverResult(output.absolutePath, captions)
+                } catch (failure: Exception) {
+                    output.delete()
+                    throw failure
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
 
     /** Creates a durable local Studio voice-over file without starting playback. */
     suspend fun synthesizeToFile(context: Context, text: String): String {
