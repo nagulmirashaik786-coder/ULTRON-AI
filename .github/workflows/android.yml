@@ -25,11 +25,11 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v31
       - name: Build FFmpegKitNext for OnePlus 9 (arm64)
-        run: ./third_party/ffmpeg-kit-next/nix-android.sh -p android-r27d --enable-lib-libass --enable-lib-fontconfig --enable-lib-freetype --enable-lib-harfbuzz --disable-lib-fribidi --enable-lib-android-media-codec --disable-arch-arm-v7a --disable-arch-arm-v7a-neon --disable-arch-x86 --disable-arch-x86-64
+        run: ./third_party/ffmpeg-kit-next/nix-android.sh -p android-r27d --no-output-redirection --enable-lib-libass --enable-lib-fontconfig --enable-lib-freetype --enable-lib-harfbuzz --disable-lib-fribidi --enable-lib-android-media-codec --disable-arch-arm-v7a --disable-arch-arm-v7a-neon --disable-arch-x86 --disable-arch-x86-64
       - name: Print FFmpegKitNext failure log
         if: failure()
         run: |
-          find third_party/ffmpeg-kit-next -name build.log -print -exec tail -n 240 {} \\;
+          find third_party/ffmpeg-kit-next -name build.log -print -exec tail -n 240 {} \;
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
