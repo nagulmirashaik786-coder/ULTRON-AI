@@ -241,21 +241,27 @@ class StudioPipeline(
         require(hookIndex in job.hookOptions.indices) { "Hook selection is out of range." }
         if (hookIndex == job.selectedHookIndex) return@withLock job
         val script = composeScript(job.hookOptions[hookIndex], job.scriptBody.orEmpty())
+        val additionalCost = tts.estimateCostMinor(script)
+        require(additionalCost >= 0L && job.estimatedCostMinor + additionalCost <= job.budgetLimitMinor) {
+            "Changing this hook would exceed the approved budget cap."
+        }
+        var current = job.copy(
+            status = StudioJobStatus.GENERATING_VOICE,
+            selectedHookIndex = hookIndex,
+            script = script,
+            estimatedCostMinor = job.estimatedCostMinor + additionalCost
+        ).persist()
         return@withLock try {
-            val additionalCost = tts.estimateCostMinor(script)
-            require(additionalCost >= 0L && job.estimatedCostMinor + additionalCost <= job.budgetLimitMinor) {
-                "Changing this hook would exceed the approved budget cap."
-            }
             val voiceover = tts.synthesize(script)
-            val updated = job.copy(
-                status = StudioJobStatus.ASSEMBLING, selectedHookIndex = hookIndex,
-                script = script, estimatedCostMinor = job.estimatedCostMinor + additionalCost,
-                audioFile = voiceover.audioFile, captions = voiceover.captions
+            current = current.copy(
+                status = StudioJobStatus.ASSEMBLING,
+                audioFile = voiceover.audioFile,
+                captions = voiceover.captions
             ).persist()
-            val video = assemble(updated)
-            updated.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
+            val video = assemble(current)
+            current.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
         } catch (failure: Exception) {
-            job.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Hook update failed.")
+            current.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Hook update failed.")
                 .persist()
         }
     }
