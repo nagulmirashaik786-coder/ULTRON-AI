@@ -14,7 +14,9 @@ import com.ultron.studio.StudioJob
 import com.ultron.studio.StudioJobStatus
 import com.ultron.studio.StudioJobStore
 import com.ultron.studio.VideoFormat
+import com.ultron.studio.VisualAsset
 import org.json.JSONArray
+import org.json.JSONObject
 
 @Entity(
     tableName = "studio_jobs",
@@ -35,7 +37,7 @@ data class StudioJobEntity(
     val hookOptionsJson: String,
     val selectedHookIndex: Int,
     val audioFile: String?,
-    val visualFilesJson: String,
+    val visualAssetsJson: String,
     val videoFile: String?,
     val publishedUrl: String?,
     val createdAtEpochMillis: Long,
@@ -100,7 +102,7 @@ private fun StudioJob.toEntity() = StudioJobEntity(
     hookOptionsJson = hookOptions.toJson(),
     selectedHookIndex = selectedHookIndex,
     audioFile = audioFile,
-    visualFilesJson = visualFiles.toJson(),
+    visualAssetsJson = visualAssets.toJson(),
     videoFile = videoFile,
     publishedUrl = publishedUrl,
     createdAtEpochMillis = createdAtEpochMillis,
@@ -122,17 +124,32 @@ private fun StudioJobEntity.toModel() = StudioJob(
     hookOptions = hookOptionsJson.fromJson(),
     selectedHookIndex = selectedHookIndex,
     audioFile = audioFile,
-    visualFiles = visualFilesJson.fromJson(),
+    visualAssets = visualAssetsJson.fromVisualAssetsJson(),
     videoFile = videoFile,
     publishedUrl = publishedUrl,
     createdAtEpochMillis = createdAtEpochMillis,
     error = error
 )
 
-private fun List<String>.toJson(): String =
-    JSONArray().apply { forEach { put(it) } }.toString()
+private fun List<VisualAsset>.toJson(): String =
+    JSONArray().apply {
+        forEach { asset ->
+            put(JSONObject()
+                .put("localPath", asset.localPath)
+                .put("sourcePageUrl", asset.sourcePageUrl)
+                .put("licenseName", asset.licenseName)
+                .put("attribution", asset.attribution))
+        }
+    }.toString()
 
-private fun String.fromJson(): List<String> = runCatching {
+private fun String.fromVisualAssetsJson(): List<VisualAsset> = runCatching {
     val array = JSONArray(this)
-    (0 until array.length()).mapNotNull { index -> array.optString(index).takeIf(String::isNotBlank) }
+    (0 until array.length()).mapNotNull { index ->
+        val item = array.optJSONObject(index) ?: return@mapNotNull null
+        val path = item.optString("localPath")
+        val page = item.optString("sourcePageUrl")
+        val license = item.optString("licenseName")
+        if (path.isBlank() || page.isBlank() || license.isBlank()) null
+        else VisualAsset(path, page, license, item.optString("attribution"))
+    }
 }.getOrDefault(emptyList())
