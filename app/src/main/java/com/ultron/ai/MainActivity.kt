@@ -330,41 +330,86 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                             onTopicChange = { studioTopic = it; prefs.edit().putString("studio_topic", it).apply() },
                             format = studioFormat,
                             onFormatChange = { studioFormat = it; prefs.edit().putString("studio_format", it).apply() },
+                            budgetUsd = studioBudgetUsd,
+                            onBudgetUsdChange = { studioBudgetUsd = it },
                             draft = studioDraft,
                             hookOptions = studioHookOptions,
                             selectedHook = studioSelectedHook,
                             onHookSelect = { index -> studioSelectedHook = index; prefs.edit().putInt("studio_selected_hook", index).apply() },
                             status = studioStatus,
                             generating = studioGenerating,
+                            jobs = studioJobs,
+                            activeJob = studioJobs.firstOrNull { it.id == studioActiveJobId } ?: studioJobs.firstOrNull(),
+                            onSelectJob = { job ->
+                                studioActiveJobId = job.id
+                                studioDraft = job.script.orEmpty()
+                                studioHookOptions = job.hookOptions
+                                studioSelectedHook = job.selectedHookIndex
+                                studioStatus = job.error ?: job.status.name
+                            },
+                            onApplyHook = {
+                                val active = studioJobs.firstOrNull { it.id == studioActiveJobId }
+                                if (active != null && active.status == StudioJobStatus.AWAITING_APPROVAL) {
+                                    studioGenerating = true
+                                    studioStatus = "REBUILDING VOICE + VIDEO FOR SELECTED HOOK..."
+                                    studioScope.launch {
+                                        val updated = runCatching { studioPipeline.selectHook(active.id, studioSelectedHook) }
+                                        studioJobs = studioStore.all()
+                                        updated.getOrNull()?.let { job ->
+                                            studioDraft = job.script.orEmpty()
+                                            studioSelectedHook = job.selectedHookIndex
+                                            studioStatus = job.error ?: job.status.name
+                                        } ?: run { studioStatus = updated.exceptionOrNull()?.message ?: "HOOK UPDATE FAILED" }
+                                        studioGenerating = false
+                                    }
+                                }
+                            },
+                            onReject = {
+                                val active = studioJobs.firstOrNull { it.id == studioActiveJobId }
+                                if (active != null && active.status == StudioJobStatus.AWAITING_APPROVAL) {
+                                    studioScope.launch {
+                                        val rejected = studioPipeline.reject(active.id)
+                                        studioJobs = studioStore.all()
+                                        studioStatus = rejected.status.name
+                                    }
+                                }
+                            },
                             onGenerate = {
                                 val topic = studioTopic.trim()
+                                val budgetCents = ((studioBudgetUsd.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
                                 if (topic.isBlank()) {
                                     studioStatus = "ENTER A VIDEO TOPIC FIRST"
                                 } else if (!HybridBrain.config(context).hasKey) {
                                     studioStatus = "GROQ API KEY REQUIRED — OPEN AI SETTINGS"
+                                } else if (budgetCents <= 0L) {
+                                    studioStatus = "SET A POSITIVE USD BUDGET CAP BEFORE GENERATION"
                                 } else {
                                     studioGenerating = true
-                                    studioStatus = "GENERATING SCRIPT WITH GROQ..."
-                                    val length = if (studioFormat == "SHORT") "30–60 seconds, vertical 9:16 YouTube Short" else "6–8 minutes, landscape 16:9 YouTube long-form"
-                                    val prompt = "Create an original, fact-conscious $length video script about: $topic. " +
-                                        "Start with exactly three alternative hook lines, each no more than six spoken words so it lands within the first two seconds. " +
-                                        "Format them exactly as HOOK OPTIONS: followed by lines 1. ... 2. ... 3. ... " +
-                                        "Then provide TITLE, VOICEOVER, VISUAL PLAN (6-10 numbered shots with specific visual descriptions), ON-SCREEN TEXT, and CTA. " +
-                                        "Keep the spoken style natural and creator-friendly. Do not invent statistics, quotations, sources, or factual claims. " +
-                                        "If a claim needs verification, mark it [VERIFY]. Keep the voiceover appropriate to the requested duration."
-                                    HybridBrain.ask(context, prompt, emptyList()) { answer, mode ->
-                                        studioGenerating = false
-                                        if (mode == "ONLINE AI" && answer.isNotBlank()) {
-                                            studioDraft = answer
-                                            studioHookOptions = Regex("(?m)^\\s*[1-3][.)]\\s*(.+)$").findAll(answer)
-                                                .take(3).map { it.groupValues[1].trim() }.filter { it.split(Regex("\\s+")).size <= 6 }.toList()
-                                            studioSelectedHook = 0
-                                            studioStatus = if (studioHookOptions.size == 3) "SCRIPT + 3 HOOK OPTIONS SAVED" else "SCRIPT SAVED • HOOK OPTIONS NEED REVIEW"
-                                            prefs.edit().putString("studio_draft", answer).putString("studio_topic", topic)
-                                                .putString("studio_hooks", studioHookOptions.joinToString("\n")).putInt("studio_selected_hook", 0).apply()
-                                        } else {
-                                            studioStatus = answer.take(220)
+                                    studioStatus = "PREPARING DRAFT • API SPEND LIMITED TO THE CAP YOU SET"
+                                    studioScope.launch {
+                                        val request = StudioRequest(
+                                            channelId = "local-default",
+                                            format = if (studioFormat == "SHORT") VideoFormat.SHORT else VideoFormat.LONG_FORM,
+                                            durationSeconds = if (studioFormat == "SHORT") 45 else 420,
+                                            cadence = ChannelCadence(dailyLimit = 2, weeklyLimit = 7)
+                                        )
+                                        val result = runCatching {
+                                            studioPipeline.prepare(topic, budgetCents, 0L, request)
                                         }
+                                        studioJobs = studioStore.all()
+                                        result.getOrNull()?.let { job ->
+                                            studioActiveJobId = job.id
+                                            studioDraft = job.script.orEmpty()
+                                            studioHookOptions = job.hookOptions
+                                            studioSelectedHook = job.selectedHookIndex
+                                            studioStatus = job.error ?: job.status.name
+                                            prefs.edit().putString("studio_draft", studioDraft)
+                                                .putString("studio_hooks", studioHookOptions.joinToString("\n"))
+                                                .putInt("studio_selected_hook", studioSelectedHook).apply()
+                                        } ?: run {
+                                            studioStatus = result.exceptionOrNull()?.message ?: "STUDIO GENERATION FAILED"
+                                        }
+                                        studioGenerating = false
                                     }
                                 }
                             },
@@ -372,8 +417,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                                 studioDraft = ""
                                 studioHookOptions = emptyList()
                                 studioSelectedHook = 0
-                                studioStatus = "DRAFT CLEARED"
-                                prefs.edit().remove("studio_draft").remove("studio_hooks").remove("studio_selected_hook").apply()
+                                studioStatus = "DRAFT VIEW CLEARED • JOBS REMAIN SAVED"
                             }
                         )
                     }
