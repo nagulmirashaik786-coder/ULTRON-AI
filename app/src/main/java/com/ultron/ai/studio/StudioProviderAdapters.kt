@@ -6,14 +6,15 @@ import com.ultron.ai.UltronVoice
 import com.ultron.studio.LlmProvider
 import com.ultron.studio.ScriptDraft
 import com.ultron.studio.TtsProvider
+import com.ultron.studio.VideoFormat
 
 class GroqStudioLlmProvider(private val context: Context) : LlmProvider {
-    override suspend fun createScript(topic: String): ScriptDraft {
+    override suspend fun createScript(topic: String, format: VideoFormat, durationSeconds: Int): ScriptDraft {
         val config = HybridBrain.config(context)
         check(config.hasKey) { "Groq API key is not configured on this device." }
-        val format = "30–60 second vertical 9:16 YouTube Short"
+        val formatDescription = if (format == VideoFormat.SHORT) "vertical 9:16 YouTube Short" else "landscape 16:9 YouTube video"
         val prompt = """
-            Create an original, fact-conscious $format about: $topic.
+            Create an original, fact-conscious $durationSeconds-second $formatDescription about: $topic.
             Begin with exactly three alternative opening hooks. Each hook must contain no more than six spoken words.
             Format this section exactly:
             HOOK OPTIONS:
@@ -35,6 +36,8 @@ class GroqStudioLlmProvider(private val context: Context) : LlmProvider {
         return parseScriptDraft(response)
     }
 
+    override fun estimateCostMinor(topic: String, format: VideoFormat, durationSeconds: Int): Long = 1L
+
     private fun parseScriptDraft(raw: String): ScriptDraft {
         val hookSection = raw.substringAfter("HOOK OPTIONS:", "").substringBefore("TITLE:")
         val hooks = Regex("(?m)^\\s*[1-3][.)]\\s*(.+)$")
@@ -49,6 +52,7 @@ class GroqStudioLlmProvider(private val context: Context) : LlmProvider {
 }
 
 class ElevenLabsStudioTtsProvider(private val context: Context) : TtsProvider {
-    override suspend fun synthesize(text: String): String =
-        UltronVoice.synthesizeWithAlignment(context, text)
+    override suspend fun synthesize(text: String) = UltronVoice.synthesizeWithAlignment(context, text)
+
+    override fun estimateCostMinor(text: String): Long = (text.length * 8L + 999L) / 1000L
 }
