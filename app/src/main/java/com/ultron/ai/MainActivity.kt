@@ -682,7 +682,7 @@ private fun StudioScreen(
         OutlinedTextField(
             value = budgetUsd, onValueChange = { value -> if (value.matches(Regex("^\\d{0,3}(\.\\d{0,2})?$"))) onBudgetUsdChange(value) },
             modifier = Modifier.fillMaxWidth(), singleLine = true,
-            leadingIcon = { Text("$", color = Red, fontWeight = FontWeight.Bold) },
+            leadingIcon = { Text("\$", color = Red, fontWeight = FontWeight.Bold) },
             placeholder = { Text("0.20", color = Muted) },
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF49313A),
@@ -690,7 +690,7 @@ private fun StudioScreen(
                 focusedContainerColor = Void.copy(alpha = .7f), unfocusedContainerColor = Void.copy(alpha = .7f)
             )
         )
-        Text("Tap Generate to approve API usage up to this cap. Groq is estimated conservatively; ElevenLabs v3 voice cost is estimated by characters. Local rendering and Wikimedia CC0/Public Domain images add no API charge. No upload happens here.",
+        Text("Tap Generate to approve API usage up to this cap. ElevenLabs v3 reference API rate is $0.08 per 1,000 characters; the cap is an estimate, not a billing guarantee. Local rendering and Wikimedia CC0/Public Domain images add no API charge. ElevenLabs Free plan does not grant commercial rights for monetized content. No upload happens here.",
             color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
         Button(
             onClick = onGenerate,
@@ -725,7 +725,7 @@ private fun StudioScreen(
                         Text(job.topic, color = White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${job.format.name}  •  ${job.status.name}", color = Muted, fontSize = 8.sp)
                     }
-                    Text("$${"%.2f".format(Locale.US, job.estimatedCostMinor / 100.0)} / $${"%.2f".format(Locale.US, job.budgetLimitMinor / 100.0)}",
+                    Text("\$${"%.2f".format(Locale.US, job.estimatedCostMinor / 100.0)} / $${"%.2f".format(Locale.US, job.budgetLimitMinor / 100.0)}",
                         color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
