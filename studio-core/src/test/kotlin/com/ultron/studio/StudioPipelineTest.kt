@@ -232,6 +232,37 @@ class StudioPipelineTest {
     }
 
     @Test
+    fun ttsBudgetIsCheckedAfterScriptButBeforePaidVoiceCall() = runBlocking {
+        var ttsCalled = false
+        val llm = object : LlmProvider {
+            override suspend fun createScript(topic: String, format: VideoFormat, durationSeconds: Int) =
+                ScriptDraft("script body", hooks)
+            override fun estimateCostMinor(topic: String, format: VideoFormat, durationSeconds: Int) = 1L
+        }
+        val tts = object : TtsProvider {
+            override suspend fun synthesize(text: String): VoiceoverResult {
+                ttsCalled = true
+                return VoiceoverResult("audio", listOf(CaptionWord("word", 0, 200)))
+            }
+            override fun estimateCostMinor(text: String) = 20L
+        }
+        val pipeline = StudioPipeline(
+            llm = llm,
+            tts = tts,
+            visuals = VisualProvider { emptyList() },
+            assembler = VideoAssembler { _ -> "video" },
+            publisher = FakePublisher(),
+            store = InMemoryStudioJobStore(),
+            sleeper = {}
+        )
+        val job = pipeline.prepare("Budget test", budgetLimitMinor = 10, estimatedCostMinor = 0)
+        assertEquals(StudioJobStatus.FAILED, job.status)
+        assertEquals(1L, job.estimatedCostMinor)
+        assertFalse(ttsCalled)
+        assertTrue(job.script.orEmpty().isNotBlank())
+    }
+
+    @Test
     fun overBudgetJobIsRejectedBeforeAnyProviderRuns() = runBlocking {
         val publisher = FakePublisher()
         var providerCalled = false
