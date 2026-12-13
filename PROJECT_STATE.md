@@ -37,13 +37,14 @@ Build ULTRON as a user-controlled native Android personal AI assistant for OnePl
 - Added a single publishing gate: only `approve(jobId)` can call the publisher; rejection cannot later be approved.
 - Added an estimate-vs-budget guard before provider work.
 - Added JVM tests for approval gating, rejection, budget enforcement and failure recording.
-- Not yet implemented: Android Room persistence, real provider adapters, real visual asset retrieval, on-device video assembly, Studio UI, YouTube OAuth/upload adapter, actual end-to-end video.
+- Native Studio screen is now implemented: topic input, Shorts/long-form selection, Groq-backed structured script generation, local draft persistence, status feedback, and explicit phase limitations.
+- Still not implemented: Room persistence for Studio jobs, dedicated provider adapters, real visual asset retrieval, generated voice-over files, on-device video assembly, rendered preview, YouTube OAuth/upload adapter, actual end-to-end video.
 - Do not start Batch 2 until a real Studio video has been generated and is waiting at AWAITING_APPROVAL.
 
 ## Build and verification
 - Existing GitHub Actions workflow used a globally installed Gradle 8.9; the repository did not contain Gradlew wrapper files.
 - The Studio branch workflow now generates a Gradle 8.9 wrapper in CI and runs `./gradlew assembleDebug` and `./gradlew test`.
-- Build/test status is pending CI execution. Do not call this batch verified until both commands pass.
+- The visible Studio UI commit is `311afaae1f745ea6a1f5498a875b3170cc143bfc`. Build/test status must be checked in GitHub Actions; do not call this batch verified until both commands pass.
 - Physical OnePlus 9 testing has not been performed in this development session.
 
 ## Engineering rules
