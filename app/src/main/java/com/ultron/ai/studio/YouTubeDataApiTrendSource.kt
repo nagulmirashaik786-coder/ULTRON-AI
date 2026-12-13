@@ -58,7 +58,7 @@ class YouTubeDataApiTrendSource(
                 "chart" to "mostPopular",
                 "regionCode" to "IN",
                 "maxResults" to "50",
-                "hl" to requestedLanguage
+                "hl" to requestedLanguage.substringBefore('-').lowercase(Locale.ROOT)
             )
         )
         return parseVideos(json, requestedLanguage)
