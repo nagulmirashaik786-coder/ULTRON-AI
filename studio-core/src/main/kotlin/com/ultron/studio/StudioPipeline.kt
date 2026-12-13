@@ -36,26 +36,26 @@ data class StudioJob(
     val error: String? = null
 )
 
-interface LlmProvider {
+fun interface LlmProvider {
     fun createScript(topic: String): String
 }
 
-interface TtsProvider {
+fun interface TtsProvider {
     /** Returns a local audio file path. */
     fun synthesize(text: String): String
 }
 
-interface VisualProvider {
+fun interface VisualProvider {
     /** Returns local visual asset paths. */
     fun fetch(topic: String): List<String>
 }
 
-interface VideoAssembler {
+fun interface VideoAssembler {
     /** Returns the assembled local video file path. */
     fun assemble(script: String, audioFile: String, visualFiles: List<String>): String
 }
 
-interface VideoPublisher {
+fun interface VideoPublisher {
     /** This method is called only by StudioPipeline.approve(). */
     fun publish(videoFile: String): String
 }
