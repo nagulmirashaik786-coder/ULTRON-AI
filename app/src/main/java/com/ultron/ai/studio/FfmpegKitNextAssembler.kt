@@ -2,6 +2,7 @@ package com.ultron.ai.studio
 
 import android.content.Context
 import com.arthenica.ffmpegkit.FFmpegKit
+import com.arthenica.ffmpegkit.FFmpegKitConfig
 import com.arthenica.ffmpegkit.ReturnCode
 import com.ultron.studio.VideoAssembler
 import com.ultron.studio.VideoAssemblyInput
@@ -14,6 +15,7 @@ import java.util.Locale
 /** On-device vertical slideshow renderer with word-by-word ASS captions burned into the MP4. */
 class FfmpegKitNextAssembler(private val context: Context) : VideoAssembler {
     override suspend fun assemble(input: VideoAssemblyInput): String = withContext(Dispatchers.IO) {
+        FFmpegKitConfig.setFontDirectoryList(context, listOf("/system/fonts"), emptyMap())
         require(input.visualAssets.isNotEmpty()) { "At least one licensed image is required." }
         require(input.audioFile.isNotBlank()) { "Voice-over audio is missing." }
         require(input.captions.isNotEmpty()) { "Word-level captions are missing." }
@@ -45,7 +47,7 @@ class FfmpegKitNextAssembler(private val context: Context) : VideoAssembler {
             .replace("\\", "\\\\")
             .replace(":", "\\:")
             .replace("'", "\\'")
-        filters += concatInputs + "concat=n=$imageCount:v=1:a=0,subtitles=filename='$subtitlePath',format=yuv420p[vout]"
+        filters += concatInputs + "concat=n=$imageCount:v=1:a=0,subtitles=$subtitlePath,format=yuv420p[vout]"
 
         val audioIndex = imageCount
         val baseCommand = buildString {
@@ -95,7 +97,7 @@ class FfmpegKitNextAssembler(private val context: Context) : VideoAssembler {
 
             [V4+ Styles]
             Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-            Style: Default,Arial,58,&H00FFFFFF,&H0000FFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,70,70,180,1
+            Style: Default,Roboto,58,&H00FFFFFF,&H0000FFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,70,70,180,1
 
             [Events]
             Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
