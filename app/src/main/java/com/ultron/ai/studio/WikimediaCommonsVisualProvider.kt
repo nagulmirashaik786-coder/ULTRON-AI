@@ -73,43 +73,48 @@ class WikimediaCommonsVisualProvider(private val context: Context) : VisualProvi
     }
 
     private fun buildSearchTerms(topic: String): List<String> {
-        val normalized = topic.lowercase(Locale.ROOT)
-            .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-            .replace(Regex("\\s+"), " ")
+        // URLs are reference links, not visual subjects. Strip them before tokenizing.
+        // Instagram currently does not expose reliable public reel media through this provider.
+        val withoutUrls = topic
+            .replace(Regex("(?i)https?://\\\\S+|www\\\\.\\\\S+"), " ")
+            .replace(Regex("(?i)\\\\binstagram\\\\s+com\\\\b"), " ")
+        val normalized = withoutUrls.lowercase(Locale.ROOT)
+            .replace(Regex("[^\\\\p{L}\\\\p{N} ]"), " ")
+            .replace(Regex("\\\\s+"), " ")
             .trim()
         val stopWords = setOf(
             "create", "make", "generate", "video", "beautiful", "best", "wonderful",
             "explaining", "explain", "about", "your", "you", "the", "a", "an", "of",
-            "for", "with", "please", "minute", "minutes", "short", "youtube", "show"
+            "for", "with", "please", "minute", "minutes", "short", "youtube", "show",
+            "inspire", "inspired", "inspiration", "same", "like", "this", "that", "reel",
+            "instagram", "http", "https", "www", "com", "by", "it", "me", "from"
         )
-        val subject = normalized.split(" ")
-            .filter { it.isNotBlank() && it !in stopWords }
-            .joinToString(" ")
-            .trim()
-        val candidates = linkedSetOf<String>()
-        if (subject.isNotBlank()) candidates += subject
+        val words = normalized.split(" ").filter { it.isNotBlank() && it !in stopWords }
+        val subject = words.joinToString(" ").trim()
+        require(subject.isNotBlank()) {
+            "I found an Instagram/reference link, but could not read the reel's subject. Enter a short topic describing what appears in the reel (for example, 'cinematic motorcycle edit'), then generate again."
+        }
 
+        val candidates = linkedSetOf<String>()
+        candidates += subject
         when {
-            normalized.contains("motorcycle") || normalized.contains("motorbike") ||
-                normalized.contains("sportbike") -> {
+            words.any { it in setOf("motorcycle", "motorbike", "sportbike", "biker") } -> {
                 candidates += "motorcycle"
                 candidates += "sport motorcycle"
                 candidates += "motorbike"
             }
-            normalized.contains("bicycle") || normalized.contains("road bike") ||
-                normalized.contains("cycling") -> {
+            words.any { it in setOf("bicycle", "cycling", "cyclist") } || "road bike" in subject -> {
                 candidates += "bicycle"
                 candidates += "road bicycle"
                 candidates += "road cycling"
             }
-            Regex("\\bbike\\b").containsMatchIn(normalized) -> {
+            "bike" in words -> {
                 candidates += "bicycle"
                 candidates += "road bicycle"
                 candidates += "motorcycle"
             }
         }
         return candidates.filter { it.isNotBlank() }.distinct().take(MAX_SEARCH_TERMS)
-            .ifEmpty { listOf("bicycle", "motorcycle") }
     }
 
     private fun requestJson(url: String): JSONObject {
