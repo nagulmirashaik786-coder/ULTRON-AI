@@ -69,3 +69,12 @@ Build ULTRON as a user-controlled native Android personal AI assistant for OnePl
 - The current source is the ground truth: the prior module contained five tests, not the stated 29 passing checks.
 - Core update commits: `95ae3a4031d773aab6b498e023414dfe792aa128` (coroutines), `3bb48ba302300f4b513fcdd704837386fd11adcf` (pipeline), `af2263930e9a40c1832bbab529fcfb570bf6a511` (new tests), `b5001d64f85885d9c43d79c4a3cb13214c06894b` (app module dependency).
 - Do not mark Batch 1 complete until a real Short is produced and saved at AWAITING_APPROVAL, with build and tests green.
+
+
+## Latest Batch 1 work
+- Added repository engineering instructions in `CLAUDE.md` and module architecture notes in `studio-core/README.md`; both were missing from the inspected branches and were created from the owner directive and actual module state.
+- Converted Studio providers and job-store methods to suspend functions to support coroutine-native Android/Room adapters.
+- Added Room entity, DAO, database and `RoomStudioJobStore` implementation in `app/src/main/java/com/ultron/ai/studio/StudioRoomStore.kt`.
+- Added hook-options UI selection and persistence in the Studio screen. The UI does not yet run the full StudioPipeline or render a video.
+- Latest code commit before this documentation update: `01660bc3ce1b35e3832d2accafc97b87cd8f6083`.
+- Build/test is not yet green for the latest commits; earlier failed runs identified suspend persistence method-reference errors, which were corrected in `01660bc3...`. Verify the new commit's CI before proceeding.
