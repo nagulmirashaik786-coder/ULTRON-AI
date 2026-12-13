@@ -18,7 +18,9 @@ data class TrendVideo(
     val channelTitle: String,
     val publishedAtEpochMillis: Long,
     val viewCount: Long?,
-    val languageCode: String
+    val languageCode: String,
+    val description: String = "",
+    val tags: List<String> = emptyList()
 )
 
 data class TrendTopic(
