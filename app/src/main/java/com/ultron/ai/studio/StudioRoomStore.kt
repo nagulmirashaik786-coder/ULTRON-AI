@@ -131,6 +131,14 @@ private fun StudioJobEntity.toModel() = StudioJob(
     error = error
 )
 
+private fun List<String>.toJson(): String =
+    JSONArray().apply { forEach { put(it) } }.toString()
+
+private fun String.fromJson(): List<String> = runCatching {
+    val array = JSONArray(this)
+    (0 until array.length()).mapNotNull { index -> array.optString(index).takeIf(String::isNotBlank) }
+}.getOrDefault(emptyList())
+
 private fun List<VisualAsset>.toJson(): String =
     JSONArray().apply {
         forEach { asset ->
