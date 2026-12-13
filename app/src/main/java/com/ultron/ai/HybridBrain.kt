@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -112,6 +113,19 @@ object HybridBrain {
             prefs.edit().putString("chat_history", trimmed.toString()).apply()
         } catch (_: Exception) { }
     }
+
+    suspend fun askForStudioScript(context: Context, prompt: String): String =
+        suspendCancellableCoroutine { continuation ->
+            ask(context, prompt, emptyList()) { answer, mode ->
+                if (continuation.isActive) {
+                    if (mode == "ONLINE AI" && answer.isNotBlank()) {
+                        continuation.resumeWith(Result.success(answer))
+                    } else {
+                        continuation.resumeWith(Result.failure(IllegalStateException(answer.ifBlank { "Groq script generation failed." })))
+                    }
+                }
+            }
+        }
 
     fun ask(context: Context, prompt: String, history: List<Pair<String, String>> = emptyList(), callback: (String, String) -> Unit) {
         val local = localAnswer(context, prompt)
