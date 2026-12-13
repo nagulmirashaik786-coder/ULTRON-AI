@@ -10,6 +10,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import com.ultron.studio.CaptionWord
 import com.ultron.studio.StudioJob
 import com.ultron.studio.StudioJobStatus
 import com.ultron.studio.StudioJobStore
@@ -37,6 +38,7 @@ data class StudioJobEntity(
     val hookOptionsJson: String,
     val selectedHookIndex: Int,
     val audioFile: String?,
+    val captionsJson: String,
     val visualAssetsJson: String,
     val videoFile: String?,
     val publishedUrl: String?,
@@ -102,6 +104,7 @@ private fun StudioJob.toEntity() = StudioJobEntity(
     hookOptionsJson = hookOptions.toJson(),
     selectedHookIndex = selectedHookIndex,
     audioFile = audioFile,
+    captionsJson = captions.toCaptionsJson(),
     visualAssetsJson = visualAssets.toJson(),
     videoFile = videoFile,
     publishedUrl = publishedUrl,
@@ -124,6 +127,7 @@ private fun StudioJobEntity.toModel() = StudioJob(
     hookOptions = hookOptionsJson.fromJson(),
     selectedHookIndex = selectedHookIndex,
     audioFile = audioFile,
+    captions = captionsJson.fromCaptionsJson(),
     visualAssets = visualAssetsJson.fromVisualAssetsJson(),
     videoFile = videoFile,
     publishedUrl = publishedUrl,
@@ -137,6 +141,26 @@ private fun List<String>.toJson(): String =
 private fun String.fromJson(): List<String> = runCatching {
     val array = JSONArray(this)
     (0 until array.length()).mapNotNull { index -> array.optString(index).takeIf(String::isNotBlank) }
+}.getOrDefault(emptyList())
+
+private fun List<CaptionWord>.toCaptionsJson(): String =
+    JSONArray().apply {
+        forEach { caption ->
+            put(JSONObject()
+                .put("text", caption.text)
+                .put("startMillis", caption.startMillis)
+                .put("endMillis", caption.endMillis))
+        }
+    }.toString()
+
+private fun String.fromCaptionsJson(): List<CaptionWord> = runCatching {
+    val array = JSONArray(this)
+    (0 until array.length()).mapNotNull { index ->
+        val item = array.optJSONObject(index) ?: return@mapNotNull null
+        val text = item.optString("text")
+        if (text.isBlank()) null
+        else CaptionWord(text, item.optLong("startMillis"), item.optLong("endMillis"))
+    }
 }.getOrDefault(emptyList())
 
 private fun List<VisualAsset>.toJson(): String =
