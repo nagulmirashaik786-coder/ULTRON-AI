@@ -56,15 +56,15 @@ class FfmpegKitNextAssembler(private val context: Context) : VideoAssembler {
 
         // Prefer Android's hardware encoder; fall back to FFmpeg's built-in MPEG-4 encoder.
         val hardware = FFmpegKit.execute("$baseCommand -c:v h264_mediacodec -b:v 5M ${quote(output.absolutePath)}")
-        val success = ReturnCode.isSuccess(hardware.returnCode)
+        val success = ReturnCode.isSuccess(hardware.getReturnCode())
         if (!success) {
             output.delete()
             val software = FFmpegKit.execute("$baseCommand -c:v mpeg4 -q:v 3 ${quote(output.absolutePath)}")
-            if (!ReturnCode.isSuccess(software.returnCode)) {
+            if (!ReturnCode.isSuccess(software.getReturnCode())) {
                 output.delete()
                 throw IllegalStateException(
-                    "Video assembly failed. Hardware: ${hardware.failStackTrace.orEmpty().take(240)}; " +
-                        "software: ${software.failStackTrace.orEmpty().take(240)}"
+                    "Video assembly failed. Hardware: ${hardware.getFailStackTrace().orEmpty().take(240)}; " +
+                        "software: ${software.getFailStackTrace().orEmpty().take(240)}"
                 )
             }
         }
