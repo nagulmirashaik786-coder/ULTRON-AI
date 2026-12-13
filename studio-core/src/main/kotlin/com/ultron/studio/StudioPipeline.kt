@@ -179,7 +179,7 @@ class StudioPipeline(
             createdAtEpochMillis = now
         )
         val normalizedTopic = normalizeTopic(topic)
-        val existing = store.all().filter { it.channelId == request.channelId }
+        val existing = store.all().filter { it.channelId == request.channelId && it.status != StudioJobStatus.FAILED }
         val duplicate = existing.any { normalizeTopic(it.topic) == normalizedTopic }
         val dayStart = now - 24L * 60L * 60L * 1000L
         val weekStart = now - 7L * 24L * 60L * 60L * 1000L
