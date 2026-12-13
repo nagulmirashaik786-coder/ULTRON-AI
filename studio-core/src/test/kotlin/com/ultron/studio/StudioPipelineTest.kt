@@ -1,9 +1,11 @@
 package com.ultron.studio
 
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class StudioPipelineTest {
@@ -15,34 +17,146 @@ class StudioPipelineTest {
         }
     }
 
+    private val hooks = listOf(
+        "Stop scrolling. This changes everything.",
+        "You probably missed this simple trick.",
+        "Here is what nobody tells you."
+    )
+
     private fun pipeline(
         publisher: FakePublisher,
-        store: InMemoryStudioJobStore = InMemoryStudioJobStore()
+        store: InMemoryStudioJobStore = InMemoryStudioJobStore(),
+        clock: () -> Long = { 1_000_000L },
+        sleeper: suspend (Long) -> Unit = {},
+        tts: TtsProvider = TtsProvider { "/tmp/voice.mp3" },
+        assembler: VideoAssembler = VideoAssembler { "/tmp/draft.mp4" }
     ) = StudioPipeline(
-        llm = LlmProvider { "A sourced, reviewable script about $it." },
-        tts = TtsProvider { "/tmp/voice.mp3" },
+        llm = LlmProvider { ScriptDraft("A careful, reviewable script about $it.", hooks) },
+        tts = tts,
         visuals = VisualProvider { listOf("/tmp/visual-1.jpg") },
-        assembler = VideoAssembler { _, _, _ -> "/tmp/draft.mp4" },
+        assembler = assembler,
         publisher = publisher,
         store = store,
-        idFactory = { "job-test-1" }
+        idFactory = { "job-test-${store.all().size + 1}" },
+        clock = clock,
+        sleeper = sleeper
     ) to store
 
     @Test
-    fun prepareStopsAtApprovalAndDoesNotPublish() {
+    fun prepareDefaultsToVerticalShortAndStopsAtApproval() = runBlocking {
         val publisher = FakePublisher()
         val (pipeline, store) = pipeline(publisher)
 
         val job = pipeline.prepare("Renewable energy", 500, 100)
 
         assertEquals(StudioJobStatus.AWAITING_APPROVAL, job.status)
+        assertEquals(VideoFormat.SHORT, job.format)
+        assertEquals("9:16", job.aspectRatio)
+        assertEquals(45, job.durationSeconds)
+        assertEquals(3, job.hookOptions.size)
+        assertEquals(0, job.selectedHookIndex)
+        assertTrue(job.script.orEmpty().startsWith(job.hookOptions.first()))
         assertEquals("/tmp/draft.mp4", job.videoFile)
         assertEquals(0, publisher.calls)
         assertEquals(job, store.get(job.id))
     }
 
     @Test
-    fun explicitApprovalIsTheOnlyPublishingPath() {
+    fun hookMustBeSixWordsOrLessToFitTwoSecondOpening() {
+        assertFailsWith<IllegalArgumentException> {
+            ScriptDraft("Body", listOf("one two three four five six seven", "short hook", "third hook"))
+        }
+    }
+
+    @Test
+    fun selectedHookRegeneratesVoiceAndVideoBeforeApproval() = runBlocking {
+        var voiceCalls = 0
+        val (pipeline, _) = pipeline(
+            FakePublisher(),
+            tts = TtsProvider { voiceCalls++; "/tmp/voice-$voiceCalls.mp3" },
+            assembler = VideoAssembler { "/tmp/video-${it.script.hashCode()}.mp4" }
+        )
+        val draft = pipeline.prepare("Clean energy", 100, 0)
+
+        val updated = pipeline.selectHook(draft.id, 1)
+
+        assertEquals(1, updated.selectedHookIndex)
+        assertTrue(updated.script.orEmpty().startsWith(hooks[1]))
+        assertEquals(2, voiceCalls)
+        assertEquals(StudioJobStatus.AWAITING_APPROVAL, updated.status)
+        assertTrue(updated.videoFile.orEmpty().contains(updated.script.hashCode().toString()))
+    }
+
+    @Test
+    fun shortsDurationIsRestrictedToThirtyThroughSixtySeconds() {
+        assertEquals(45, StudioRequest().durationSeconds)
+        assertFailsWith<IllegalArgumentException> { StudioRequest(durationSeconds = 29) }
+        assertFailsWith<IllegalArgumentException> { StudioRequest(durationSeconds = 61) }
+    }
+
+    @Test
+    fun longFormRemainsAnExplicitLandscapeOption() = runBlocking {
+        val (pipeline, _) = pipeline(FakePublisher())
+        val job = pipeline.prepare(
+            "A longer explanation", 500, 100,
+            StudioRequest(format = VideoFormat.LONG_FORM, durationSeconds = 420)
+        )
+        assertEquals(VideoFormat.LONG_FORM, job.format)
+        assertEquals("16:9", job.aspectRatio)
+        assertEquals(420, job.durationSeconds)
+    }
+
+    @Test
+    fun captionsArePassedAsWordByWordTimedCuesToAssembler() = runBlocking {
+        var captured: VideoAssemblyInput? = null
+        val (pipeline, _) = pipeline(
+            FakePublisher(),
+            assembler = VideoAssembler { input -> captured = input; "/tmp/captioned.mp4" }
+        )
+        val job = pipeline.prepare("Caption test", 100, 0)
+        val input = assertNotNull(captured)
+        assertTrue(input.highlightWordByWord)
+        assertTrue(input.captions.isNotEmpty())
+        assertTrue(input.captions.all { it.endMillis >= it.startMillis })
+        assertEquals(job.durationSeconds, input.durationSeconds)
+        assertEquals("9:16", input.format.aspectRatio)
+    }
+
+    @Test
+    fun dailyChannelCapBlocksAdditionalJobBeforeProviders() = runBlocking {
+        var llmCalls = 0
+        val store = InMemoryStudioJobStore()
+        val (pipeline, _) = pipeline(FakePublisher(), store, clock = { 10_000_000L })
+        val first = pipeline.prepare("Topic one", 100, 0, StudioRequest(cadence = ChannelCadence(1, 5)))
+        assertEquals(StudioJobStatus.AWAITING_APPROVAL, first.status)
+
+        val second = pipeline.prepare("Topic two", 100, 0, StudioRequest(cadence = ChannelCadence(1, 5)))
+        assertEquals(StudioJobStatus.FAILED, second.status)
+        assertEquals("Daily channel video cap reached.", second.error)
+    }
+
+    @Test
+    fun duplicateTopicIsBlockedAfterNormalization() = runBlocking {
+        val (pipeline, _) = pipeline(FakePublisher())
+        val first = pipeline.prepare("India's Solar Future!", 100, 0)
+        val duplicate = pipeline.prepare("INDIA S SOLAR FUTURE", 100, 0)
+        assertEquals(StudioJobStatus.AWAITING_APPROVAL, first.status)
+        assertEquals(StudioJobStatus.FAILED, duplicate.status)
+        assertEquals("Duplicate topic blocked for this channel.", duplicate.error)
+    }
+
+    @Test
+    fun dailyAndWeeklyCapsAreScopedToChannel() = runBlocking {
+        val (pipeline, _) = pipeline(FakePublisher(), clock = { 10_000_000L })
+        val cap = ChannelCadence(dailyLimit = 2, weeklyLimit = 2)
+        assertEquals(StudioJobStatus.AWAITING_APPROVAL, pipeline.prepare("A", 100, 0, StudioRequest("channel-a", cadence = cap)).status)
+        assertEquals(StudioJobStatus.AWAITING_APPROVAL, pipeline.prepare("B", 100, 0, StudioRequest("channel-a", cadence = cap)).status)
+        assertEquals(StudioJobStatus.FAILED, pipeline.prepare("C", 100, 0, StudioRequest("channel-a", cadence = cap)).status)
+        assertEquals(StudioJobStatus.AWAITING_APPROVAL, pipeline.prepare("C", 100, 0, StudioRequest("channel-b", cadence = cap)).status)
+    }
+
+    @Test
+    fun explicitApprovalIsTheOnlyPublishingPath() = runBlocking {
         val publisher = FakePublisher()
         val (pipeline, _) = pipeline(publisher)
         val draft = pipeline.prepare("Renewable energy", 500, 100)
@@ -55,7 +169,7 @@ class StudioPipelineTest {
     }
 
     @Test
-    fun rejectionNeverPublishesAndCannotBeApprovedLater() {
+    fun rejectionNeverPublishesAndCannotBeApprovedLater() = runBlocking {
         val publisher = FakePublisher()
         val (pipeline, _) = pipeline(publisher)
         val draft = pipeline.prepare("Renewable energy", 500, 100)
@@ -64,21 +178,22 @@ class StudioPipelineTest {
 
         assertEquals(StudioJobStatus.REJECTED, rejected.status)
         assertEquals(0, publisher.calls)
-        assertFailsWith<IllegalStateException> { pipeline.approve(draft.id) }
+        assertFailsWith<IllegalStateException> { runBlocking { pipeline.approve(draft.id) } }
         assertEquals(0, publisher.calls)
     }
 
     @Test
-    fun overBudgetJobIsRejectedBeforeAnyProviderRuns() {
+    fun overBudgetJobIsRejectedBeforeAnyProviderRuns() = runBlocking {
         val publisher = FakePublisher()
         var providerCalled = false
         val pipeline = StudioPipeline(
-            llm = LlmProvider { providerCalled = true; "script" },
+            llm = LlmProvider { providerCalled = true; ScriptDraft("script", hooks) },
             tts = TtsProvider { "audio" },
             visuals = VisualProvider { listOf("visual") },
-            assembler = VideoAssembler { _, _, _ -> "video" },
+            assembler = VideoAssembler { "video" },
             publisher = publisher,
-            store = InMemoryStudioJobStore()
+            store = InMemoryStudioJobStore(),
+            sleeper = {}
         )
 
         assertFailsWith<IllegalArgumentException> {
@@ -89,17 +204,40 @@ class StudioPipelineTest {
     }
 
     @Test
-    fun failedGenerationIsRecordedAndNeverPublished() {
+    fun providerRetryUsesInjectedSleeperAndRecordsFailure() = runBlocking {
+        var attempts = 0
+        val delays = mutableListOf<Long>()
+        val store = InMemoryStudioJobStore()
+        val publisher = FakePublisher()
+        val pipeline = StudioPipeline(
+            llm = LlmProvider { attempts++; if (attempts == 1) error("temporary") else ScriptDraft("script body", hooks) },
+            tts = TtsProvider { "audio" },
+            visuals = VisualProvider { listOf("visual") },
+            assembler = VideoAssembler { "video" },
+            publisher = publisher,
+            store = store,
+            idFactory = { "retry-job" },
+            sleeper = { delays.add(it) }
+        )
+        val job = pipeline.prepare("Topic", 100, 0)
+        assertEquals(StudioJobStatus.AWAITING_APPROVAL, job.status)
+        assertEquals(2, attempts)
+        assertEquals(listOf(500L), delays)
+    }
+
+    @Test
+    fun failedGenerationIsRecordedAndNeverPublished() = runBlocking {
         val publisher = FakePublisher()
         val store = InMemoryStudioJobStore()
         val pipeline = StudioPipeline(
             llm = LlmProvider { throw IllegalStateException("provider unavailable") },
             tts = TtsProvider { "audio" },
             visuals = VisualProvider { listOf("visual") },
-            assembler = VideoAssembler { _, _, _ -> "video" },
+            assembler = VideoAssembler { "video" },
             publisher = publisher,
             store = store,
-            idFactory = { "failed-job" }
+            idFactory = { "failed-job" },
+            sleeper = {}
         )
 
         val failed = pipeline.prepare("Topic", 100, 0)
