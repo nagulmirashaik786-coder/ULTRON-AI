@@ -708,6 +708,51 @@ private fun StudioScreen(
             }
             StatusPill("LOCAL RENDER", Cyan)
         }
+        Divider(color = RedDim.copy(alpha = .7f))
+        Text("EDIT YOUR OWN RAW FOOTAGE", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+        Text("Choose a video from your phone. ULTRON processes that footage locally instead of searching for stock images.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+        OutlinedButton(
+            onClick = onPickRawFootage,
+            modifier = Modifier.fillMaxWidth(),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Cyan),
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            Icon(Icons.Default.VideoLibrary, null, tint = Cyan, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(7.dp))
+            Text(rawFootageName?.let { "SELECTED: " + it } ?: "CHOOSE RAW VIDEO FROM PHONE", color = White, fontSize = 9.sp)
+        }
+        OutlinedTextField(
+            value = rawEditPrompt,
+            onValueChange = onRawEditPromptChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("EDITING INSTRUCTIONS", fontSize = 9.sp) },
+            placeholder = { Text("Example: cinematic, dark, dramatic cuts", fontSize = 10.sp) },
+            minLines = 2, maxLines = 3,
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF49313A), focusedTextColor = White, unfocusedTextColor = White)
+        )
+        Button(
+            onClick = onEditRawFootage,
+            enabled = !rawEditing && rawFootageName != null,
+            modifier = Modifier.fillMaxWidth().height(46.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Void, disabledContainerColor = Panel),
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            if (rawEditing) CircularProgressIndicator(Modifier.size(16.dp), color = White, strokeWidth = 2.dp)
+            else Icon(Icons.Default.AutoFixHigh, null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(7.dp))
+            Text(if (rawEditing) "EDITING RAW FOOTAGE..." else "EDIT MY RAW FOOTAGE", fontSize = 10.sp, fontWeight = FontWeight.Black)
+        }
+        if (!rawEditedVideoPath.isNullOrBlank() && File(rawEditedVideoPath).exists()) {
+            Text("EDITED FOOTAGE PREVIEW", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            StudioVideoPreview(rawEditedVideoPath, format == "SHORT")
+            OutlinedButton(onClick = { onDownloadRawEdit(rawEditedVideoPath) }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Download, null, tint = Green)
+                Spacer(Modifier.width(7.dp))
+                Text("SAVE EDITED VIDEO TO GALLERY", color = Green, fontSize = 9.sp)
+            }
+        }
+        Divider(color = RedDim.copy(alpha = .7f))
+        Text("GENERATE A VIDEO FROM A TOPIC", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black)
         Text("WHAT ARE WE CREATING?", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         OutlinedTextField(
             value = topic, onValueChange = onTopicChange, modifier = Modifier.fillMaxWidth(),
@@ -910,17 +955,20 @@ private fun saveVideoToGallery(context: Context, sourcePath: String): String {
 @Composable
 private fun StudioVideoPreview(path: String, vertical: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val videoView = remember(path) {
-        VideoView(context).apply {
-            setVideoPath(path)
-            setOnPreparedListener { player ->
-                player.isLooping = true
-                start()
-            }
+    val videoView = remember(path) { VideoView(context) }
+    val mediaController = remember(videoView) { MediaController(context).apply { setAnchorView(videoView) } }
+    DisposableEffect(videoView, path) {
+        videoView.setMediaController(mediaController)
+        videoView.setOnPreparedListener { player: MediaPlayer ->
+            player.isLooping = false
+            videoView.start()
         }
-    }
-    DisposableEffect(videoView) {
-        onDispose { videoView.stopPlayback() }
+        videoView.setOnErrorListener { _, what, extra ->
+            android.util.Log.e("ULTRON_VIDEO", "Preview playback failed: what=$what extra=$extra path=$path")
+            true
+        }
+        videoView.setVideoPath(path)
+        onDispose { videoView.stopPlayback(); videoView.setMediaController(null) }
     }
     AndroidView(
         factory = { videoView },
