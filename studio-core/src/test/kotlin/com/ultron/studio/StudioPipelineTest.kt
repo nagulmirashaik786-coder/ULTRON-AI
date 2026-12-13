@@ -353,7 +353,7 @@ class StudioPipelineTest {
         val store = InMemoryStudioJobStore()
         val pipeline = StudioPipeline(
             llm = LlmProvider { _, _, _ -> throw IllegalStateException("provider unavailable") },
-            tts = TtsProvider { "audio" },
+            tts = TtsProvider { VoiceoverResult("audio", listOf(CaptionWord("spoken", 0, 350))) },
             visuals = VisualProvider { listOf(VisualAsset("visual", "https://commons.wikimedia.org/wiki/File:Example.jpg", "Public domain", "Example Author")) },
             assembler = VideoAssembler { _ -> "video" },
             publisher = publisher,
