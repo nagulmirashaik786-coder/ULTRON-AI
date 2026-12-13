@@ -25,7 +25,7 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v31
       - name: Build FFmpegKitNext for OnePlus 9 (arm64)
-        run: ./third_party/ffmpeg-kit-next/nix-android.sh -p android-r27d --enable-lib-ass --disable-arch-arm-v7a --disable-arch-arm-v7a-neon --disable-arch-x86 --disable-arch-x86_64
+        run: ./third_party/ffmpeg-kit-next/nix-android.sh -p android-r27d --enable-lib-ass --enable-lib-fontconfig --enable-lib-freetype --enable-lib-fribidi --disable-arch-arm-v7a --disable-arch-arm-v7a-neon --disable-arch-x86 --disable-arch-x86_64
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
