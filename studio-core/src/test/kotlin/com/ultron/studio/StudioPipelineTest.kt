@@ -7,11 +7,13 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import java.util.concurrent.atomic.AtomicInteger
 
 class StudioPipelineTest {
+    private val jobIds = AtomicInteger(0)
     private class FakePublisher : VideoPublisher {
         var calls = 0
-        override fun publish(videoFile: String): String {
+        override suspend fun publish(videoFile: String): String {
             calls += 1
             return "https://youtube.example/video/approved"
         }
@@ -37,7 +39,7 @@ class StudioPipelineTest {
         assembler = assembler,
         publisher = publisher,
         store = store,
-        idFactory = { "job-test-${store.all().size + 1}" },
+        idFactory = { "job-test-${jobIds.incrementAndGet()}" },
         clock = clock,
         sleeper = sleeper
     ) to store
