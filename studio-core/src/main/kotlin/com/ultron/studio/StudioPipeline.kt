@@ -49,10 +49,17 @@ data class ScriptDraft(val body: String, val hookOptions: List<String>) {
 
 data class CaptionWord(val text: String, val startMillis: Long, val endMillis: Long)
 
+data class VisualAsset(
+    val localPath: String,
+    val sourcePageUrl: String,
+    val licenseName: String,
+    val attribution: String
+)
+
 data class VideoAssemblyInput(
     val script: String,
     val audioFile: String,
-    val visualFiles: List<String>,
+    val visualAssets: List<VisualAsset>,
     val format: VideoFormat,
     val durationSeconds: Int,
     val captions: List<CaptionWord>,
@@ -74,7 +81,7 @@ data class StudioJob(
     val hookOptions: List<String> = emptyList(),
     val selectedHookIndex: Int = 0,
     val audioFile: String? = null,
-    val visualFiles: List<String> = emptyList(),
+    val visualAssets: List<VisualAsset> = emptyList(),
     val videoFile: String? = null,
     val publishedUrl: String? = null,
     val createdAtEpochMillis: Long = System.currentTimeMillis(),
@@ -92,7 +99,7 @@ fun interface TtsProvider {
 }
 
 fun interface VisualProvider {
-    suspend fun fetch(topic: String): List<String>
+    suspend fun fetch(topic: String): List<VisualAsset>
 }
 
 fun interface VideoAssembler {
@@ -187,9 +194,9 @@ class StudioPipeline(
                 .also { require(it.isNotBlank()) { "The voice provider returned no audio file." } }
             current = current.copy(status = StudioJobStatus.FETCHING_VISUALS, audioFile = audio).persist()
 
-            val assets = retryProvider { visuals.fetch(current.topic) }.filter(String::isNotBlank)
-            require(assets.isNotEmpty()) { "No usable visual assets were returned." }
-            current = current.copy(status = StudioJobStatus.ASSEMBLING, visualFiles = assets).persist()
+            val assets = retryProvider { visuals.fetch(current.topic) }.filter { it.localPath.isNotBlank() && it.sourcePageUrl.isNotBlank() && it.licenseName.isNotBlank() }
+            require(assets.isNotEmpty()) { "No usable openly licensed visual assets were returned." }
+            current = current.copy(status = StudioJobStatus.ASSEMBLING, visualAssets = assets).persist()
 
             val video = assemble(current)
             current.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).persist()
@@ -276,7 +283,7 @@ class StudioPipeline(
         val audio = job.audioFile ?: error("Missing voice audio.")
         return retryProvider {
             assembler.assemble(
-                VideoAssemblyInput(script, audio, job.visualFiles, job.format, job.durationSeconds, captions)
+                VideoAssemblyInput(script, audio, job.visualAssets, job.format, job.durationSeconds, captions)
             ).also { require(it.isNotBlank()) { "The assembler returned no video file." } }
         }
     }
