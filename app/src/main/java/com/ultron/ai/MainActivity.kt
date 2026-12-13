@@ -3,6 +3,8 @@ package com.ultron.ai
 import android.content.Context
 import android.content.ContentValues
 import android.content.Intent
+import android.media.MediaPlayer
+import android.widget.MediaController
 import java.io.File
 import android.os.Bundle
 import android.os.Build
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.util.Locale
 import kotlinx.coroutines.launch
+import com.ultron.ai.studio.RawFootageEditor
 import com.ultron.ai.studio.createRoomStudioJobStore
 import com.ultron.ai.studio.createStudioPipeline
 import com.ultron.studio.ChannelCadence
@@ -113,6 +116,11 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     var speechLanguage by remember { mutableStateOf(prefs.getString("voice_language", "en-IN") ?: "en-IN") }
     var languageMenuExpanded by remember { mutableStateOf(false) }
     var studioTopic by remember { mutableStateOf(prefs.getString("studio_topic", "") ?: "") }
+    var rawFootagePath by remember { mutableStateOf<String?>(null) }
+    var rawFootageName by remember { mutableStateOf<String?>(null) }
+    var rawEditPrompt by remember { mutableStateOf("Cinematic edit with clean cuts and dramatic colour grading") }
+    var rawEditedVideoPath by remember { mutableStateOf<String?>(null) }
+    var rawEditing by remember { mutableStateOf(false) }
     var studioFormat by remember { mutableStateOf(prefs.getString("studio_format", "SHORT") ?: "SHORT") }
     var studioDraft by remember { mutableStateOf(prefs.getString("studio_draft", "") ?: "") }
     var studioHookOptions by remember { mutableStateOf(prefs.getString("studio_hooks", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
@@ -125,6 +133,20 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     var studioJobs by remember { mutableStateOf<List<StudioJob>>(emptyList()) }
     var studioActiveJobId by remember { mutableStateOf<String?>(null) }
     val studioScope = rememberCoroutineScope()
+    val rawFootagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val destination = File(context.cacheDir, "ultron_raw_" + System.currentTimeMillis() + ".mp4")
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
+                    ?: error("Android could not open the selected video.")
+                require(destination.exists() && destination.length() > 0L) { "The selected video is empty." }
+                rawFootagePath = destination.absolutePath
+                rawFootageName = uri.lastPathSegment?.substringAfterLast("/") ?: "Selected footage"
+                rawEditedVideoPath = null
+                studioStatus = "RAW FOOTAGE READY • WRITE AN EDITING PROMPT"
+            }.onFailure { error -> studioStatus = "IMPORT FAILED: " + error.message }
+        }
+    }
     val studioStore = remember(context) { createRoomStudioJobStore(context) }
     val studioPipeline = remember(context) {
         createStudioPipeline(context, VideoPublisher { _ ->
@@ -341,6 +363,35 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                     item {
                         StudioScreen(
                             topic = studioTopic,
+                            rawFootageName = rawFootageName,
+                            rawEditPrompt = rawEditPrompt,
+                            onRawEditPromptChange = { rawEditPrompt = it },
+                            onPickRawFootage = { rawFootagePicker.launch(arrayOf("video/*")) },
+                            rawEditing = rawEditing,
+                            rawEditedVideoPath = rawEditedVideoPath,
+                            onEditRawFootage = {
+                                val source = rawFootagePath
+                                if (source.isNullOrBlank()) studioStatus = "CHOOSE RAW FOOTAGE FIRST"
+                                else {
+                                    rawEditing = true
+                                    studioStatus = "EDITING YOUR RAW FOOTAGE LOCALLY..."
+                                    studioScope.launch {
+                                        val result = runCatching {
+                                            RawFootageEditor(context).edit(
+                                                source, rawEditPrompt,
+                                                if (studioFormat == "SHORT") VideoFormat.SHORT else VideoFormat.LONG_FORM
+                                            )
+                                        }
+                                        rawEditedVideoPath = result.getOrNull()
+                                        studioStatus = result.fold({ "RAW FOOTAGE EDIT COMPLETE" }, { "EDIT FAILED: " + it.message })
+                                        rawEditing = false
+                                    }
+                                }
+                            },
+                            onDownloadRawEdit = { editedPath ->
+                                val saved = runCatching { saveVideoToGallery(context, editedPath) }
+                                android.widget.Toast.makeText(context, saved.getOrElse { "Video save failed: " + it.message }, android.widget.Toast.LENGTH_LONG).show()
+                            },
                             onTopicChange = { studioTopic = it; prefs.edit().putString("studio_topic", it).apply() },
                             format = studioFormat,
                             onFormatChange = { studioFormat = it; prefs.edit().putString("studio_format", it).apply() },
@@ -608,6 +659,14 @@ private fun NavItem(label: String, selected: Boolean, icon: androidx.compose.ui.
 @Composable
 private fun StudioScreen(
     topic: String,
+    rawFootageName: String?,
+    rawEditPrompt: String,
+    onRawEditPromptChange: (String) -> Unit,
+    onPickRawFootage: () -> Unit,
+    rawEditing: Boolean,
+    rawEditedVideoPath: String?,
+    onEditRawFootage: () -> Unit,
+    onDownloadRawEdit: (String) -> Unit,
     onTopicChange: (String) -> Unit,
     format: String,
     onFormatChange: (String) -> Unit,
