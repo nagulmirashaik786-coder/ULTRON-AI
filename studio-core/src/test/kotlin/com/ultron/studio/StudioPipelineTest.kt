@@ -145,6 +145,35 @@ class StudioPipelineTest {
     }
 
     @Test
+    fun weeklyCapIsEnforcedEvenWhenDailyWindowHasRolledOver() = runBlocking {
+        var now = 10_000_000L
+        val (pipeline, _) = pipeline(FakePublisher(), clock = { now })
+        val cap = ChannelCadence(dailyLimit = 1, weeklyLimit = 2)
+        assertEquals(StudioJobStatus.AWAITING_APPROVAL, pipeline.prepare("Weekly one", 100, 0, StudioRequest(cadence = cap)).status)
+        now += 25L * 60L * 60L * 1000L
+        assertEquals(StudioJobStatus.AWAITING_APPROVAL, pipeline.prepare("Weekly two", 100, 0, StudioRequest(cadence = cap)).status)
+        now += 25L * 60L * 60L * 1000L
+        val third = pipeline.prepare("Weekly three", 100, 0, StudioRequest(cadence = cap))
+        assertEquals(StudioJobStatus.FAILED, third.status)
+        assertEquals("Weekly channel video cap reached.", third.error)
+    }
+
+    @Test
+    fun assemblerRetryUsesInjectedSleeper() = runBlocking {
+        var calls = 0
+        val delays = mutableListOf<Long>()
+        val (pipeline, _) = pipeline(
+            FakePublisher(),
+            assembler = VideoAssembler { calls++; if (calls == 1) error("temporary render failure") else "/tmp/rendered.mp4" },
+            sleeper = { delays.add(it) }
+        )
+        val job = pipeline.prepare("Retry render", 100, 0)
+        assertEquals(StudioJobStatus.AWAITING_APPROVAL, job.status)
+        assertEquals(2, calls)
+        assertEquals(listOf(500L), delays)
+    }
+
+    @Test
     fun dailyAndWeeklyCapsAreScopedToChannel() = runBlocking {
         val (pipeline, _) = pipeline(FakePublisher(), clock = { 10_000_000L })
         val cap = ChannelCadence(dailyLimit = 2, weeklyLimit = 2)
