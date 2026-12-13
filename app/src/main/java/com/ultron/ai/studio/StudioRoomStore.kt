@@ -18,6 +18,8 @@ import com.ultron.studio.StudioJobStatus
 import com.ultron.studio.StudioJobStore
 import com.ultron.studio.StudioAuditEvent
 import com.ultron.studio.StudioAuditLog
+import com.ultron.studio.StudioLearningRecord
+import com.ultron.studio.StudioLearningLog
 import com.ultron.studio.VideoFormat
 import com.ultron.studio.VisualAsset
 import org.json.JSONArray
@@ -84,10 +86,34 @@ interface StudioAuditDao {
     suspend fun eventsForJob(jobId: String): List<StudioAuditEntity>
 }
 
-@Database(entities = [StudioJobEntity::class, StudioAuditEntity::class], version = 1, exportSchema = false)
+@Entity(
+    tableName = "studio_learning",
+    indices = [Index(value = ["channelId", "createdAtEpochMillis"])]
+)
+data class StudioLearningEntity(
+    @PrimaryKey val id: String,
+    val jobId: String,
+    val channelId: String,
+    val topic: String,
+    val eventType: String,
+    val selectedHookIndex: Int,
+    val createdAtEpochMillis: Long
+)
+
+@Dao
+interface StudioLearningDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(record: StudioLearningEntity)
+
+    @Query("SELECT * FROM studio_learning WHERE channelId = :channelId ORDER BY createdAtEpochMillis DESC")
+    suspend fun recordsForChannel(channelId: String): List<StudioLearningEntity>
+}
+
+@Database(entities = [StudioJobEntity::class, StudioAuditEntity::class, StudioLearningEntity::class], version = 1, exportSchema = false)
 abstract class StudioRoomDatabase : RoomDatabase() {
     abstract fun studioJobDao(): StudioJobDao
     abstract fun studioAuditDao(): StudioAuditDao
+    abstract fun studioLearningDao(): StudioLearningDao
 
     companion object {
         @Volatile private var instance: StudioRoomDatabase? = null
