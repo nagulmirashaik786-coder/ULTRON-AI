@@ -688,7 +688,7 @@ private fun StudioScreen(
         }
         Text("MAXIMUM API BUDGET  •  USD", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         OutlinedTextField(
-            value = budgetUsd, onValueChange = { value -> if (value.matches(Regex("^\\d{0,3}(\.\\d{0,2})?$"))) onBudgetUsdChange(value) },
+            value = budgetUsd, onValueChange = { value -> if (value.matches(Regex("^\\d{0,3}(\\.\\d{0,2})?$"))) onBudgetUsdChange(value) },
             modifier = Modifier.fillMaxWidth(), singleLine = true,
             leadingIcon = { Text("\$", color = Red, fontWeight = FontWeight.Bold) },
             placeholder = { Text("0.20", color = Muted) },
@@ -744,10 +744,12 @@ private fun StudioScreen(
             Text("SELECTED JOB  •  ${activeJob.status.name}", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             Text("ESTIMATED SPEND  \$${"%.2f".format(Locale.US, activeJob.estimatedCostMinor / 100.0)}  /  CAP  \$${"%.2f".format(Locale.US, activeJob.budgetLimitMinor / 100.0)}",
                 color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            if (!activeJob.error.isNullOrBlank()) Text(activeJob.error, color = Red, fontSize = 9.sp)
-            if (!activeJob.videoFile.isNullOrBlank() && File(activeJob.videoFile).exists()) {
+            val jobError = activeJob.error
+            if (!jobError.isNullOrBlank()) Text(jobError, color = Red, fontSize = 9.sp)
+            val videoFile = activeJob.videoFile
+            if (!videoFile.isNullOrBlank() && File(videoFile).exists()) {
                 Text("VIDEO PREVIEW", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                StudioVideoPreview(activeJob.videoFile, activeJob.format == VideoFormat.SHORT)
+                StudioVideoPreview(videoFile, activeJob.format == VideoFormat.SHORT)
             }
         }
 
