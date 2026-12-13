@@ -97,6 +97,11 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     val speechLanguages = listOf("English (India)" to "en-IN", "Telugu (India)" to "te-IN", "Hindi (India)" to "hi-IN")
     var speechLanguage by remember { mutableStateOf(prefs.getString("voice_language", "en-IN") ?: "en-IN") }
     var languageMenuExpanded by remember { mutableStateOf(false) }
+    var studioTopic by remember { mutableStateOf(prefs.getString("studio_topic", "") ?: "") }
+    var studioFormat by remember { mutableStateOf(prefs.getString("studio_format", "SHORT") ?: "SHORT") }
+    var studioDraft by remember { mutableStateOf(prefs.getString("studio_draft", "") ?: "") }
+    var studioStatus by remember { mutableStateOf(if (studioDraft.isBlank()) "READY TO CREATE A SCRIPT" else "SAVED SCRIPT DRAFT") }
+    var studioGenerating by remember { mutableStateOf(false) }
     fun persistTasks() {
         prefs.edit().putStringSet("tasks", tasks.map { "${it.id}::${if (it.done) 1 else 0}::${it.title}" }.toSet()).apply()
     }
@@ -286,7 +291,55 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                         MetricCard("LESSONS", lessons.size.toString(), "SAVED NOTES", Modifier.weight(1f))
                     }
                 }
-                item { SectionHeading(if (tab == "MEMORY") "LEARNING MEMORY" else if (tab == "TASKS") "MISSION QUEUE" else "SYSTEM MODULES", "LIVE") }
+                if (tab == "STUDIO") {
+                    item { SectionHeading("CREATOR STUDIO", "DRAFT LAB  /  01") }
+                    item {
+                        StudioScreen(
+                            topic = studioTopic,
+                            onTopicChange = { studioTopic = it; prefs.edit().putString("studio_topic", it).apply() },
+                            format = studioFormat,
+                            onFormatChange = { studioFormat = it; prefs.edit().putString("studio_format", it).apply() },
+                            draft = studioDraft,
+                            status = studioStatus,
+                            generating = studioGenerating,
+                            onGenerate = {
+                                val topic = studioTopic.trim()
+                                if (topic.isBlank()) {
+                                    studioStatus = "ENTER A VIDEO TOPIC FIRST"
+                                } else if (!HybridBrain.config(context).hasKey) {
+                                    studioStatus = "GROQ API KEY REQUIRED — OPEN AI SETTINGS"
+                                } else {
+                                    studioGenerating = true
+                                    studioStatus = "GENERATING SCRIPT WITH GROQ..."
+                                    val length = if (studioFormat == "SHORT") "45–60 seconds, vertical YouTube Short" else "6–8 minutes, YouTube long-form"
+                                    val prompt = "Create an original, fact-conscious $length video script about: $topic. " +
+                                        "Return a production-ready script in clear sections: TITLE, HOOK, VOICEOVER, " +
+                                        "VISUAL PLAN (6-10 numbered shots with specific visual descriptions), " +
+                                        "ON-SCREEN TEXT, and CTA. Use a natural spoken style. " +
+                                        "Do not invent statistics, quotations, sources, or factual claims. " +
+                                        "If a claim needs verification, mark it [VERIFY]. Keep the voiceover appropriate to the requested duration."
+                                    HybridBrain.ask(context, prompt, emptyList()) { answer, mode ->
+                                        studioGenerating = false
+                                        if (mode == "ONLINE AI" && answer.isNotBlank()) {
+                                            studioDraft = answer
+                                            studioStatus = "SCRIPT DRAFT SAVED • REVIEW BEFORE PRODUCTION"
+                                            prefs.edit().putString("studio_draft", answer).putString("studio_topic", topic).apply()
+                                        } else {
+                                            studioStatus = answer.take(220)
+                                        }
+                                    }
+                                }
+                            },
+                            onClear = {
+                                studioDraft = ""
+                                studioStatus = "DRAFT CLEARED"
+                                prefs.edit().remove("studio_draft").apply()
+                            }
+                        )
+                    }
+                } else {
+                    item { SectionHeading(if (tab == "MEMORY") "LEARNING MEMORY" else if (tab == "TASKS") "MISSION QUEUE" else "SYSTEM MODULES", "LIVE") }
+                }
                 if (tab == "AI") {
                     item {
                         HybridBrainPanel(context = context, onSpeak = onSpeak)
@@ -309,6 +362,8 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                             persistTasks()
                         })
                     }
+                } else if (tab == "STUDIO") {
+                    // Studio content is rendered above the navigation-specific section.
                 } else {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -331,7 +386,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                 NavItem("AI", tab == "AI", Icons.Default.AutoAwesome) { tab = "AI" }
                 NavItem("TASKS", tab == "TASKS", Icons.Default.Checklist) { tab = "TASKS" }
                 NavItem("MEMORY", tab == "MEMORY", Icons.Default.Psychology) { tab = "MEMORY" }
-                NavItem("STUDIO", tab == "STUDIO", Icons.Default.Movie) { tab = "CORE"; heard = "CREATOR STUDIO IS A PLANNED MODULE" }
+                NavItem("STUDIO", tab == "STUDIO", Icons.Default.Movie) { tab = "STUDIO" }
                 NavItem("SYSTEM", tab == "SYSTEM", Icons.Default.Settings) { tab = "CORE"; heard = "SYSTEM SETTINGS MODULE IS PLANNED" }
             }
         }
@@ -438,5 +493,97 @@ private fun NavItem(label: String, selected: Boolean, icon: androidx.compose.ui.
         Icon(icon, null, tint = if (selected) Red else Muted, modifier = Modifier.size(19.dp))
         Spacer(Modifier.height(3.dp))
         Text(label, color = if (selected) White else Muted, fontSize = 7.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, letterSpacing = .4.sp)
+    }
+}
+
+
+@Composable
+private fun StudioScreen(
+    topic: String,
+    onTopicChange: (String) -> Unit,
+    format: String,
+    onFormatChange: (String) -> Unit,
+    draft: String,
+    status: String,
+    generating: Boolean,
+    onGenerate: () -> Unit,
+    onClear: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF291019), Color(0xFF111116), Color(0xFF09090D))))
+            .border(1.dp, RedDim, RoundedCornerShape(20.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(Red.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.MovieCreation, null, tint = Red, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("ULTRON / CREATOR LAB", color = White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                Text("SCRIPT GENERATION • PHASE 01", color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
+            }
+            StatusPill("LOCAL DRAFT", Cyan)
+        }
+        Text("WHAT ARE WE CREATING?", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        OutlinedTextField(
+            value = topic, onValueChange = onTopicChange, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Example: 5 surprising facts about space", color = Muted, fontSize = 12.sp) },
+            minLines = 2, maxLines = 3,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF49313A),
+                focusedTextColor = White, unfocusedTextColor = White, cursorColor = Red,
+                focusedContainerColor = Void.copy(alpha = .7f), unfocusedContainerColor = Void.copy(alpha = .7f)
+            )
+        )
+        Text("VIDEO FORMAT", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            listOf("SHORT" to "SHORTS  /  60 SEC", "LONG" to "LONG FORM  /  6–8 MIN").forEach { option ->
+                val selected = format == option.first
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) Red.copy(alpha = .16f) else Void.copy(alpha = .55f))
+                        .border(1.dp, if (selected) Red else Color(0xFF49313A), RoundedCornerShape(12.dp))
+                        .clickable { onFormatChange(option.first) }.padding(11.dp)
+                ) {
+                    Icon(if (option.first == "SHORT") Icons.Default.Bolt else Icons.Default.Theaters, null,
+                        tint = if (selected) Red else Muted, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Text(option.second, color = if (selected) White else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Button(
+            onClick = onGenerate, enabled = !generating && topic.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Red, disabledContainerColor = RedDim),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            if (generating) CircularProgressIndicator(Modifier.size(17.dp), color = White, strokeWidth = 2.dp)
+            else Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if (generating) "CREATING SCRIPT..." else "GENERATE SCRIPT DRAFT", fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(if (generating) Cyan else Red))
+            Spacer(Modifier.width(7.dp))
+            Text(status, color = if (generating) Cyan else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+        }
+        if (draft.isNotBlank()) {
+            Divider(color = RedDim.copy(alpha = .7f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("SAVED SCRIPT", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = onClear) { Text("CLEAR", color = Red, fontSize = 9.sp) }
+            }
+            Text(draft, color = White.copy(alpha = .9f), fontSize = 11.sp, lineHeight = 17.sp)
+            Text("NEXT: VOICE • VISUAL ASSETS • VIDEO ASSEMBLY", color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+        } else {
+            EmptyPanel("NO SCRIPT DRAFT YET", "Generate a script first. Your saved draft stays on this device and can be reviewed here.")
+        }
+        Text(
+            "PHASE 01 IS LIVE: SCRIPT ONLY. VIDEO RENDERING, MEDIA ASSETS AND PUBLISHING ARE NOT CONNECTED YET. NOTHING IS UPLOADED.",
+            color = Muted.copy(alpha = .8f), fontSize = 8.sp, lineHeight = 12.sp, letterSpacing = .3.sp
+        )
     }
 }
