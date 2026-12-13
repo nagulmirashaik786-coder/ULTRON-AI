@@ -8,6 +8,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -65,6 +67,58 @@ object UltronVoice {
     }
 
     fun hasSavedKey(context: Context): Boolean = readKey(context).isNotBlank()
+
+    /** Creates a durable local Studio voice-over file without starting playback. */
+    suspend fun synthesizeToFile(context: Context, text: String): String {
+        require(text.isNotBlank()) { "Voice-over text cannot be blank." }
+        require(text.length <= 5000) { "Eleven v3 supports up to 5,000 characters per generation." }
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val voiceId = prefs.getString("voice_id", OFFICIAL_VOICE_ID).orEmpty()
+        val key = readKey(context)
+        require(voiceId.isNotBlank()) { "ElevenLabs voice ID is not configured." }
+        require(key.isNotBlank()) { "ElevenLabs key is not saved. Configure it once in AI Settings." }
+
+        return withContext(Dispatchers.IO) {
+            val connection = URL("https://api.elevenlabs.io/v1/text-to-speech/$voiceId")
+                .openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 15000
+                connection.readTimeout = 60000
+                connection.doOutput = true
+                connection.setRequestProperty("xi-api-key", key)
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setRequestProperty("Accept", "audio/mpeg")
+                val body = JSONObject()
+                    .put("text", text)
+                    .put("model_id", "eleven_v3")
+                    .put("voice_settings", JSONObject()
+                        .put("stability", 0.48)
+                        .put("similarity_boost", 0.82)
+                        .put("style", 0.30)
+                        .put("use_speaker_boost", true))
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    throw IllegalStateException("ElevenLabs HTTP $code: ${detail.take(220)}")
+                }
+                val outputDir = File(context.filesDir, "studio/audio")
+                check(outputDir.exists() || outputDir.mkdirs()) { "Could not create Studio audio directory." }
+                val output = File.createTempFile("ultron_studio_voice_", ".mp3", outputDir)
+                try {
+                    connection.inputStream.use { input -> output.outputStream().use { input.copyTo(it) } }
+                    check(output.length() > 0L) { "ElevenLabs returned an empty audio file." }
+                    output.absolutePath
+                } catch (failure: Exception) {
+                    output.delete()
+                    throw failure
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
 
     fun speak(context: Context, text: String, onError: (String) -> Unit = {}) {
         stop()
