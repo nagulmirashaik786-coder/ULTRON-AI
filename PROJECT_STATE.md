@@ -44,7 +44,7 @@ Build ULTRON as a user-controlled native Android personal AI assistant for OnePl
 ## Build and verification
 - Existing GitHub Actions workflow used a globally installed Gradle 8.9; the repository did not contain Gradlew wrapper files.
 - The Studio branch workflow now generates a Gradle 8.9 wrapper in CI and runs `./gradlew assembleDebug` and `./gradlew test`.
-- The visible Studio UI commit is `311afaae1f745ea6a1f5498a875b3170cc143bfc`. Build/test status must be checked in GitHub Actions; do not call this batch verified until both commands pass.
+- The visible Studio UI is focused in its own tab; latest UI commit is `45a304c2cbed8a9bfb330677f83e371f516ddf5f`. Build/test status must be checked in GitHub Actions; do not call this batch verified until both commands pass.
 - Physical OnePlus 9 testing has not been performed in this development session.
 
 ## Engineering rules
