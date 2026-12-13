@@ -31,7 +31,7 @@ Build a capable assistant that helps its owner plan and execute useful work, coo
 - Red robotic command interface and core interaction.
 - Basic Android speech recognition hand-off and text-to-speech response.
 - Voice input language can be selected as English (India), Telugu (India), or Hindi (India); online AI replies follow the selected language unless the user requests another language. ElevenLabs voice output depends on the configured voice's multilingual support.
-- Creator/channel modules are UI placeholders, not yet connected to YouTube or Instagram.
+- Creator Studio now has a native script-drafting screen for Shorts and long-form formats. It calls the configured Groq-compatible provider, saves generated scripts locally, and clearly labels the remaining video pipeline as not connected. Channel controls remain placeholders.
 - Hybrid brain foundation: local help/time/date/remember/recall commands plus an optional OpenAI-compatible HTTPS chat provider. Provider API keys are encrypted at rest with Android Keystore AES-GCM.
 - The online provider is not configured by default; the owner must supply a provider endpoint, model and API key. Provider pricing, quotas and model availability are controlled by that provider.
 - Chat context is currently per request; cross-session conversational history, autonomous model training and self-modifying code are not implemented.
@@ -66,3 +66,10 @@ The GitHub Actions workflow builds a debug APK. A successful build is not proof 
 - Per-video budget estimates are checked before any provider is called. The current value is an estimate supplied by the caller, not a provider invoice or guaranteed final cost.
 - Automated JVM tests cover the approval gate, rejection, budget enforcement and generation failure handling.
 - This is the orchestration foundation only. Android Room persistence, live Groq/ElevenLabs/visual-source adapters, video assembly, Studio UI, YouTube OAuth and a real end-to-end video are not yet implemented or verified.
+
+
+## Creator Studio — visible UI phase
+- The STUDIO tab now opens a native Jetpack Compose Creator Lab instead of returning to CORE.
+- Users can enter a topic, choose Shorts or long-form, generate a structured script through the existing configured Groq-compatible provider, and keep the result in local app preferences.
+- Script generation is not video generation. Visual retrieval, voice-over export, video assembly, preview, and publishing are not yet connected; the screen states this explicitly.
+- No content is uploaded or published by this phase.
