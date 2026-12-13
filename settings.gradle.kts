@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "ULTRON"
-include(":app")
+include(":app", ":studio-core")

@@ -3,45 +3,55 @@
 This file is the source of truth for continuing ULTRON after a chat refresh or a new development session.
 
 ## Product goal
-Build ULTRON as a native Android personal AI assistant for the owner's OnePlus 9 (Android 14), with a red-and-black interface, voice interaction, AI assistance, and creator tools.
+Build ULTRON as a user-controlled native Android personal AI assistant for OnePlus 9 / Android 14, with a distinctive black/deep-red command interface, natural multilingual voice, reliable task orchestration, persistent user-approved memory and a creator Studio.
 
 ## Owner requirements
 - Native Android APK; do not replace with a website or PWA.
-- Manage 5–10 YouTube channels after the owner connects and authorizes them.
-- Support English, Telugu, and Hindi.
-- Prefer a male voice.
-- Include voice input and spoken responses; explore a wake phrase such as "Hey ULTRON" where Android permissions, foreground-service rules, battery use, and device support allow it.
-- Help plan and create Shorts/Reels and long-form video drafts.
-- Require explicit owner approval before publishing or uploading content.
-- Improve the project incrementally: build, test, inspect errors, fix them, and add features.
-- Keep costs at zero where practical; explain any unavoidable paid API/service requirement before depending on it.
+- English, Telugu and Hindi voice interaction; preserve existing working language selection.
+- Preserve existing Groq chat, ElevenLabs voice, local memory and task commands.
+- Creator Studio should prepare Shorts/long-form drafts and require explicit approval before upload or publishing.
+- No spending, purchases, account submissions, uploads or deletion without explicit approval.
+- Keep costs at zero where practical; clearly disclose paid APIs, quotas and estimated costs.
+- Preserve working features and test each batch. Never claim unverified functionality.
 
-## Current implementation
-- Basic Android app module using Kotlin and Jetpack Compose.
-- Red/black dashboard.
-- Android speech-recognition intent for voice input.
-- Android Text-to-Speech reply.
-- Placeholder cards for AI assistant, YouTube channels, video studio, and approval queue.
-- GitHub Actions workflow intended to build a debug APK.
-
-## Repository
+## Current repository
 - Repository: https://github.com/nagulmirashaik786-coder/ULTRON-AI
 - Default branch: main
+- Active Studio work branch: feature/studio-core-foundation
 - Application ID: com.ultron.ai
+- Android app: Kotlin + Jetpack Compose, compile/target SDK 35, min SDK 26, Java 17.
+- Current repository does not contain the previously described `studio-core/` source or its claimed 29 checks. The new module is being created from the documented requirements; do not represent it as recovered source.
 
-## Current status / next actions
-1. Check the latest GitHub Actions run and fix any build failures.
-2. Add Gradle wrapper files so builds are reproducible without relying on a globally installed Gradle version.
-3. Test APK installation and voice interaction on the OnePlus 9.
-4. Implement real AI-provider integration with secure key handling; never commit API keys or tokens.
-5. Implement Google OAuth and YouTube Data API integration only after owner authorization.
-6. Add video generation/editing pipeline and a review screen; keep publishing approval mandatory.
-7. Add multilingual voice selection and investigate an opt-in, battery-aware wake-word foreground service.
-8. Maintain this file whenever major features, decisions, or build status change.
+## Existing app functionality (preserve)
+- Groq-compatible chat provider with Android Keystore AES-GCM encrypted local key storage.
+- ElevenLabs speech output integration with an explicit voice ID and interruptible playback.
+- English (India), Telugu (India) and Hindi (India) speech-language selection.
+- Local notes and recent conversation history.
+- Local voice task commands (add, complete, delete and list).
+- Existing Compose dashboard and AI settings.
 
-## Engineering principles
-- Do not claim a feature works until it has been built and tested.
-- Do not store passwords, API keys, OAuth tokens, or private credentials in source code or public commits.
-- Use official APIs and user-authorized access. Do not bypass Android permission prompts, account security, platform protections, or other people's privacy.
-- No arbitrary product feature caps: design for extensibility and let the owner configure supported channel counts and workflows. Real limits imposed by device hardware, Android, APIs, quotas, costs, and law must be explained honestly.
-- Preserve user control, especially for account connections, uploads, and publishing.
+## Studio implementation status
+- Added a pure Kotlin/JVM `:studio-core` module.
+- Added provider contracts for script generation, TTS, visual assets, assembly and publishing.
+- Added a stateful pipeline that records generation steps and stops at AWAITING_APPROVAL.
+- Added a single publishing gate: only `approve(jobId)` can call the publisher; rejection cannot later be approved.
+- Added an estimate-vs-budget guard before provider work.
+- Added JVM tests for approval gating, rejection, budget enforcement and failure recording.
+- Not yet implemented: Android Room persistence, real provider adapters, real visual asset retrieval, on-device video assembly, Studio UI, YouTube OAuth/upload adapter, actual end-to-end video.
+- Do not start Batch 2 until a real Studio video has been generated and is waiting at AWAITING_APPROVAL.
+
+## Build and verification
+- Existing GitHub Actions workflow used a globally installed Gradle 8.9; the repository did not contain Gradlew wrapper files.
+- The Studio branch workflow now generates a Gradle 8.9 wrapper in CI and runs `./gradlew assembleDebug` and `./gradlew test`.
+- Build/test status is pending CI execution. Do not call this batch verified until both commands pass.
+- Physical OnePlus 9 testing has not been performed in this development session.
+
+## Engineering rules
+1. Inspect before changing; preserve working code.
+2. Batch changes; a batch is complete only after assembleDebug and test both pass.
+3. Read and fix failures before reporting completion.
+4. Clearly separate built, tested, device-tested and live-service-tested.
+5. No fake UI actions or silent provider fallbacks.
+6. Never hardcode, log or commit credentials. Use explicit approval for consequential external actions.
+7. Update this file and README after every batch; commit each completed batch.
+8. Never modify production code autonomously at runtime; changes go through version control and tests.

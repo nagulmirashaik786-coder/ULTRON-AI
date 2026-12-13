@@ -56,3 +56,13 @@ The GitHub Actions workflow builds a debug APK. A successful build is not proof 
 - Speech uses the Eleven v3 model. If settings are absent or the network/API fails, ULTRON falls back to Android's built-in speech engine.
 - Select an original voice available to your account; this does not clone or impersonate a film actor.
 - ElevenLabs usage is metered and plan-dependent. Check your account quota and terms before regular use.
+
+
+## Studio core — first implementation batch
+
+- Added a platform-independent `studio-core` Kotlin/JVM module for Studio orchestration.
+- The pipeline records each generation state and stops at `AWAITING_APPROVAL`; preparation never invokes the publisher.
+- Publishing is only reachable through the explicit `StudioPipeline.approve(jobId)` method. Rejected drafts cannot be approved.
+- Per-video budget estimates are checked before any provider is called. The current value is an estimate supplied by the caller, not a provider invoice or guaranteed final cost.
+- Automated JVM tests cover the approval gate, rejection, budget enforcement and generation failure handling.
+- This is the orchestration foundation only. Android Room persistence, live Groq/ElevenLabs/visual-source adapters, video assembly, Studio UI, YouTube OAuth and a real end-to-end video are not yet implemented or verified.
