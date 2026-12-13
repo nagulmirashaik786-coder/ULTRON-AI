@@ -702,7 +702,7 @@ private fun StudioScreen(
             if (generating) CircularProgressIndicator(Modifier.size(17.dp), color = White, strokeWidth = 2.dp)
             else Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(17.dp))
             Spacer(Modifier.width(8.dp))
-            Text(if (generating) "PREPARING VIDEO DRAFT..." else "GENERATE • CAP $${budgetUsd}", fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+            Text(if (generating) "PREPARING VIDEO DRAFT..." else "GENERATE • CAP \$${budgetUsd}", fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(if (generating) Cyan else Red))
@@ -725,7 +725,7 @@ private fun StudioScreen(
                         Text(job.topic, color = White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${job.format.name}  •  ${job.status.name}", color = Muted, fontSize = 8.sp)
                     }
-                    Text("\$${"%.2f".format(Locale.US, job.estimatedCostMinor / 100.0)} / $${"%.2f".format(Locale.US, job.budgetLimitMinor / 100.0)}",
+                    Text("\\$${"%.2f".format(Locale.US, job.estimatedCostMinor / 100.0)} / \$${"%.2f".format(Locale.US, job.budgetLimitMinor / 100.0)}",
                         color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -734,7 +734,7 @@ private fun StudioScreen(
         if (activeJob != null) {
             Divider(color = RedDim.copy(alpha = .7f))
             Text("SELECTED JOB  •  ${activeJob.status.name}", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-            Text("ESTIMATED SPEND  $${"%.2f".format(Locale.US, activeJob.estimatedCostMinor / 100.0)}  /  CAP  $${"%.2f".format(Locale.US, activeJob.budgetLimitMinor / 100.0)}",
+            Text("ESTIMATED SPEND  \$${"%.2f".format(Locale.US, activeJob.estimatedCostMinor / 100.0)}  /  CAP  \$${"%.2f".format(Locale.US, activeJob.budgetLimitMinor / 100.0)}",
                 color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             if (!activeJob.error.isNullOrBlank()) Text(activeJob.error, color = Red, fontSize = 9.sp)
             if (!activeJob.videoFile.isNullOrBlank() && File(activeJob.videoFile).exists()) {
