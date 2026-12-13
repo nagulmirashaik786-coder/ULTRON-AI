@@ -12,7 +12,7 @@ fun createStudioPipeline(
     val appContext = context.applicationContext
     return StudioPipeline(
         llm = GroqStudioLlmProvider(appContext),
-        tts = ElevenLabsStudioTtsProvider(appContext),
+        tts = LocalAndroidStudioTtsProvider(appContext),
         visuals = WikimediaCommonsVisualProvider(appContext),
         assembler = FfmpegKitNextAssembler(appContext),
         publisher = publisher,
