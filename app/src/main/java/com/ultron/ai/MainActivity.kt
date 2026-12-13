@@ -1,9 +1,12 @@
 package com.ultron.ai
 
 import android.content.Context
+import android.content.ContentValues
 import android.content.Intent
 import java.io.File
 import android.os.Bundle
+import android.os.Build
+import android.provider.MediaStore
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognizerIntent
@@ -389,6 +392,10 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                                     }
                                 }
                             },
+                            onDownloadVideo = { path ->
+                                val saved = runCatching { saveVideoToGallery(context, path) }
+                                android.widget.Toast.makeText(context, saved.getOrElse { "Video save failed: ${it.message}" }, android.widget.Toast.LENGTH_LONG).show()
+                            },
                             onGenerate = {
                                 val topic = studioTopic.trim()
                                 val budgetCents = 0L
@@ -622,6 +629,7 @@ private fun StudioScreen(
     onApplyHook: () -> Unit,
     onReject: () -> Unit,
     onGenerate: () -> Unit,
+    onDownloadVideo: (String) -> Unit,
     onClear: () -> Unit
 ) {
     Column(
@@ -737,6 +745,17 @@ private fun StudioScreen(
             if (!videoFile.isNullOrBlank() && File(videoFile).exists()) {
                 Text("VIDEO PREVIEW", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 StudioVideoPreview(videoFile, activeJob.format == VideoFormat.SHORT)
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { onDownloadVideo(videoFile) },
+                    modifier = Modifier.fillMaxWidth(),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Green),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Default.Download, null, tint = Green, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("DOWNLOAD VIDEO TO GALLERY", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
 
@@ -803,6 +822,34 @@ private fun StudioScreen(
 }
 
 @Composable
+
+private fun saveVideoToGallery(context: Context, sourcePath: String): String {
+    val source = File(sourcePath)
+    require(source.exists() && source.isFile && source.length() > 0L) { "Rendered video file was not found." }
+    require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { "Gallery export requires Android 10 or newer." }
+
+    val values = ContentValues().apply {
+        put(MediaStore.Video.Media.DISPLAY_NAME, "ULTRON_${System.currentTimeMillis()}.mp4")
+        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+        put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/ULTRON")
+        put(MediaStore.Video.Media.IS_PENDING, 1)
+    }
+    val resolver = context.contentResolver
+    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+        ?: error("Android could not create a Gallery video entry.")
+    try {
+        resolver.openOutputStream(uri)?.use { output ->
+            source.inputStream().use { input -> input.copyTo(output) }
+        } ?: error("Could not open the Gallery output stream.")
+        val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+        resolver.update(uri, ready, null, null)
+        return "Video saved to Movies/ULTRON in your Gallery."
+    } catch (error: Exception) {
+        resolver.delete(uri, null, null)
+        throw error
+    }
+}
+
 private fun StudioVideoPreview(path: String, vertical: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val videoView = remember(path) {
