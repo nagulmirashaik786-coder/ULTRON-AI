@@ -22,6 +22,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
       - name: Install Nix
         uses: cachix/install-nix-action@v31
       - name: Refresh FFmpegKitNext Nix toolchain
@@ -39,16 +43,10 @@ jobs:
         if: failure()
         run: |
           find third_party/ffmpeg-kit-next -name build.log -print -exec tail -n 240 {} \;
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
       - name: Generate Gradle wrapper
         run: gradle wrapper --gradle-version 8.9
-      - name: Run required build
-        run: ./gradlew assembleDebug
-      - name: Run tests
-        run: ./gradlew test
+      - name: Build APK and run tests
+        run: ./gradlew --parallel --build-cache assembleDebug test
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
