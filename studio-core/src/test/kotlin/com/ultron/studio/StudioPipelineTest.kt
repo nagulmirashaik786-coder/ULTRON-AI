@@ -30,7 +30,7 @@ class StudioPipelineTest {
         store: InMemoryStudioJobStore = InMemoryStudioJobStore(),
         clock: () -> Long = { 1_000_000L },
         sleeper: suspend (Long) -> Unit = {},
-        tts: TtsProvider = TtsProvider { "/tmp/voice.mp3" },
+        tts: TtsProvider = TtsProvider { VoiceoverResult("/tmp/voice.mp3", listOf(CaptionWord("spoken", 0, 350))) },
         assembler: VideoAssembler = VideoAssembler { _ -> "/tmp/draft.mp4" }
     ) = StudioPipeline(
         llm = LlmProvider { ScriptDraft("A careful, reviewable script about $it.", hooks) },
@@ -75,7 +75,7 @@ class StudioPipelineTest {
         var voiceCalls = 0
         val (pipeline, _) = pipeline(
             FakePublisher(),
-            tts = TtsProvider { voiceCalls++; "/tmp/voice-$voiceCalls.mp3" },
+            tts = TtsProvider { voiceCalls++; VoiceoverResult("/tmp/voice-$voiceCalls.mp3", listOf(CaptionWord("spoken", 0, 350))) },
             assembler = VideoAssembler { input -> "/tmp/video-${input.script.hashCode()}.mp4" }
         )
         val draft = pipeline.prepare("Clean energy", 100, 0)
@@ -219,7 +219,7 @@ class StudioPipelineTest {
         var providerCalled = false
         val pipeline = StudioPipeline(
             llm = LlmProvider { providerCalled = true; ScriptDraft("script", hooks) },
-            tts = TtsProvider { "audio" },
+            tts = TtsProvider { VoiceoverResult("audio", listOf(CaptionWord("spoken", 0, 350))) },
             visuals = VisualProvider { listOf(VisualAsset("visual", "https://commons.wikimedia.org/wiki/File:Example.jpg", "Public domain", "Example Author")) },
             assembler = VideoAssembler { _ -> "video" },
             publisher = publisher,
