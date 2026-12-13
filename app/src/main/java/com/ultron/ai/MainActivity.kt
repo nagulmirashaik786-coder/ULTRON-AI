@@ -117,6 +117,8 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     var studioStatus by remember { mutableStateOf(if (studioDraft.isBlank()) "READY TO CREATE A SCRIPT" else "SAVED SCRIPT DRAFT") }
     var studioGenerating by remember { mutableStateOf(false) }
     var studioBudgetUsd by remember { mutableStateOf("0.00") }
+    var studioDailyCap by remember { mutableStateOf(prefs.getString("studio_daily_cap", "2") ?: "2") }
+    var studioWeeklyCap by remember { mutableStateOf(prefs.getString("studio_weekly_cap", "7") ?: "7") }
     var studioJobs by remember { mutableStateOf<List<StudioJob>>(emptyList()) }
     var studioActiveJobId by remember { mutableStateOf<String?>(null) }
     val studioScope = rememberCoroutineScope()
@@ -333,6 +335,10 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                             onFormatChange = { studioFormat = it; prefs.edit().putString("studio_format", it).apply() },
                             budgetUsd = studioBudgetUsd,
                             onBudgetUsdChange = { studioBudgetUsd = it },
+                            dailyCap = studioDailyCap,
+                            onDailyCapChange = { studioDailyCap = it; prefs.edit().putString("studio_daily_cap", it).apply() },
+                            weeklyCap = studioWeeklyCap,
+                            onWeeklyCapChange = { studioWeeklyCap = it; prefs.edit().putString("studio_weekly_cap", it).apply() },
                             draft = studioDraft,
                             hookOptions = studioHookOptions,
                             selectedHook = studioSelectedHook,
@@ -384,15 +390,19 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                                     studioStatus = "GROQ API KEY REQUIRED — OPEN AI SETTINGS"
                                 } else if (budgetCents <= 0L) {
                                     studioStatus = "SET A POSITIVE USD BUDGET CAP BEFORE GENERATION"
+                                } else if ((studioDailyCap.toIntOrNull() ?: 0) <= 0 || (studioWeeklyCap.toIntOrNull() ?: 0) < (studioDailyCap.toIntOrNull() ?: 0)) {
+                                    studioStatus = "WEEKLY CAP MUST BE AT LEAST THE DAILY CAP"
                                 } else {
                                     studioGenerating = true
                                     studioStatus = "PREPARING DRAFT • API SPEND LIMITED TO THE CAP YOU SET"
                                     studioScope.launch {
+                                        val daily = studioDailyCap.toIntOrNull() ?: 0
+                                        val weekly = studioWeeklyCap.toIntOrNull() ?: 0
                                         val request = StudioRequest(
                                             channelId = "local-default",
                                             format = if (studioFormat == "SHORT") VideoFormat.SHORT else VideoFormat.LONG_FORM,
                                             durationSeconds = if (studioFormat == "SHORT") 45 else 420,
-                                            cadence = ChannelCadence(dailyLimit = 2, weeklyLimit = 7)
+                                            cadence = ChannelCadence(dailyLimit = daily, weeklyLimit = weekly)
                                         )
                                         val result = runCatching {
                                             studioPipeline.prepare(topic, budgetCents, 0L, request)
@@ -590,6 +600,10 @@ private fun StudioScreen(
     onFormatChange: (String) -> Unit,
     budgetUsd: String,
     onBudgetUsdChange: (String) -> Unit,
+    dailyCap: String,
+    onDailyCapChange: (String) -> Unit,
+    weeklyCap: String,
+    onWeeklyCapChange: (String) -> Unit,
     draft: String,
     hookOptions: List<String>,
     selectedHook: Int,
@@ -648,6 +662,21 @@ private fun StudioScreen(
                     Text(option.second, color = if (selected) White else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
             }
+        }
+        Text("PER-CHANNEL VIDEO LIMITS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = dailyCap, onValueChange = { value -> if (value.length <= 2 && value.all(Char::isDigit)) onDailyCapChange(value) },
+                modifier = Modifier.weight(1f), singleLine = true,
+                label = { Text("DAILY", fontSize = 8.sp) },
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF49313A), focusedTextColor = White, unfocusedTextColor = White)
+            )
+            OutlinedTextField(
+                value = weeklyCap, onValueChange = { value -> if (value.length <= 2 && value.all(Char::isDigit)) onWeeklyCapChange(value) },
+                modifier = Modifier.weight(1f), singleLine = true,
+                label = { Text("WEEKLY", fontSize = 8.sp) },
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF49313A), focusedTextColor = White, unfocusedTextColor = White)
+            )
         }
         Text("MAXIMUM API BUDGET  •  USD", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         OutlinedTextField(
