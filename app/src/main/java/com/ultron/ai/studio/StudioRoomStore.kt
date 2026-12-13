@@ -5,6 +5,8 @@ import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
@@ -14,6 +16,8 @@ import com.ultron.studio.CaptionWord
 import com.ultron.studio.StudioJob
 import com.ultron.studio.StudioJobStatus
 import com.ultron.studio.StudioJobStore
+import com.ultron.studio.StudioAuditEvent
+import com.ultron.studio.StudioAuditLog
 import com.ultron.studio.VideoFormat
 import com.ultron.studio.VisualAsset
 import org.json.JSONArray
@@ -58,9 +62,32 @@ interface StudioJobDao {
     suspend fun getAll(): List<StudioJobEntity>
 }
 
-@Database(entities = [StudioJobEntity::class], version = 1, exportSchema = false)
+@Entity(
+    tableName = "studio_audit",
+    indices = [Index(value = ["jobId", "createdAtEpochMillis"])]
+)
+data class StudioAuditEntity(
+    @PrimaryKey val id: String,
+    val jobId: String,
+    val channelId: String,
+    val eventType: String,
+    val details: String,
+    val createdAtEpochMillis: Long
+)
+
+@Dao
+interface StudioAuditDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(event: StudioAuditEntity)
+
+    @Query("SELECT * FROM studio_audit WHERE jobId = :jobId ORDER BY createdAtEpochMillis ASC")
+    suspend fun eventsForJob(jobId: String): List<StudioAuditEntity>
+}
+
+@Database(entities = [StudioJobEntity::class, StudioAuditEntity::class], version = 1, exportSchema = false)
 abstract class StudioRoomDatabase : RoomDatabase() {
     abstract fun studioJobDao(): StudioJobDao
+    abstract fun studioAuditDao(): StudioAuditDao
 
     companion object {
         @Volatile private var instance: StudioRoomDatabase? = null
@@ -88,6 +115,24 @@ class RoomStudioJobStore(private val dao: StudioJobDao) : StudioJobStore {
 
 fun createRoomStudioJobStore(context: Context): RoomStudioJobStore =
     RoomStudioJobStore(StudioRoomDatabase.get(context).studioJobDao())
+
+class RoomStudioAuditLog(private val dao: StudioAuditDao) : StudioAuditLog {
+    override suspend fun append(event: StudioAuditEvent) {
+        dao.insert(
+            StudioAuditEntity(
+                id = event.id,
+                jobId = event.jobId,
+                channelId = event.channelId,
+                eventType = event.eventType,
+                details = event.details,
+                createdAtEpochMillis = event.createdAtEpochMillis
+            )
+        )
+    }
+}
+
+fun createRoomStudioAuditLog(context: Context): RoomStudioAuditLog =
+    RoomStudioAuditLog(StudioRoomDatabase.get(context).studioAuditDao())
 
 private fun StudioJob.toEntity() = StudioJobEntity(
     id = id,
