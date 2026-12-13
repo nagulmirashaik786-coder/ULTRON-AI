@@ -587,12 +587,19 @@ private fun StudioScreen(
     onTopicChange: (String) -> Unit,
     format: String,
     onFormatChange: (String) -> Unit,
+    budgetUsd: String,
+    onBudgetUsdChange: (String) -> Unit,
     draft: String,
     hookOptions: List<String>,
     selectedHook: Int,
     onHookSelect: (Int) -> Unit,
     status: String,
     generating: Boolean,
+    jobs: List<StudioJob>,
+    activeJob: StudioJob?,
+    onSelectJob: (StudioJob) -> Unit,
+    onApplyHook: () -> Unit,
+    onReject: () -> Unit,
     onGenerate: () -> Unit,
     onClear: () -> Unit
 ) {
@@ -609,14 +616,14 @@ private fun StudioScreen(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("ULTRON / CREATOR LAB", color = White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                Text("SCRIPT GENERATION • PHASE 01", color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
+                Text("SHORTS-FIRST PRODUCTION PIPELINE", color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
             }
-            StatusPill("LOCAL DRAFT", Cyan)
+            StatusPill("LOCAL RENDER", Cyan)
         }
         Text("WHAT ARE WE CREATING?", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         OutlinedTextField(
             value = topic, onValueChange = onTopicChange, modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Example: 5 surprising facts about space", color = Muted, fontSize = 12.sp) },
+            placeholder = { Text("Example: Why India's UPI changed payments", color = Muted, fontSize = 12.sp) },
             minLines = 2, maxLines = 3,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF49313A),
@@ -626,7 +633,7 @@ private fun StudioScreen(
         )
         Text("VIDEO FORMAT", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            listOf("SHORT" to "SHORTS  /  60 SEC", "LONG" to "LONG FORM  /  6–8 MIN").forEach { option ->
+            listOf("SHORT" to "SHORTS  /  30–60 SEC  /  9:16", "LONG" to "LONG FORM  /  16:9").forEach { option ->
                 val selected = format == option.first
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
@@ -641,8 +648,23 @@ private fun StudioScreen(
                 }
             }
         }
+        Text("MAXIMUM API BUDGET  •  USD", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        OutlinedTextField(
+            value = budgetUsd, onValueChange = { value -> if (value.matches(Regex("^\\d{0,3}(\.\\d{0,2})?$"))) onBudgetUsdChange(value) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            leadingIcon = { Text("$", color = Red, fontWeight = FontWeight.Bold) },
+            placeholder = { Text("0.20", color = Muted) },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF49313A),
+                focusedTextColor = White, unfocusedTextColor = White, cursorColor = Red,
+                focusedContainerColor = Void.copy(alpha = .7f), unfocusedContainerColor = Void.copy(alpha = .7f)
+            )
+        )
+        Text("Tap Generate to approve API usage up to this cap. Groq is estimated conservatively; ElevenLabs v3 voice cost is estimated by characters. Local rendering and Wikimedia CC0/Public Domain images add no API charge. No upload happens here.",
+            color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
         Button(
-            onClick = onGenerate, enabled = !generating && topic.isNotBlank(),
+            onClick = onGenerate,
+            enabled = !generating && topic.isNotBlank() && (budgetUsd.toDoubleOrNull() ?: 0.0) > 0.0,
             modifier = Modifier.fillMaxWidth().height(48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Red, disabledContainerColor = RedDim),
             shape = RoundedCornerShape(12.dp)
@@ -650,13 +672,47 @@ private fun StudioScreen(
             if (generating) CircularProgressIndicator(Modifier.size(17.dp), color = White, strokeWidth = 2.dp)
             else Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(17.dp))
             Spacer(Modifier.width(8.dp))
-            Text(if (generating) "CREATING SCRIPT..." else "GENERATE SCRIPT DRAFT", fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+            Text(if (generating) "PREPARING VIDEO DRAFT..." else "GENERATE • CAP $${budgetUsd}", fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(if (generating) Cyan else Red))
             Spacer(Modifier.width(7.dp))
             Text(status, color = if (generating) Cyan else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
         }
+
+        if (jobs.isNotEmpty()) {
+            Divider(color = RedDim.copy(alpha = .7f))
+            Text("STUDIO JOB QUEUE  •  ${jobs.size}", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            jobs.take(8).forEach { job ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(if (activeJob?.id == job.id) Red.copy(alpha = .12f) else Void.copy(alpha = .5f))
+                        .border(1.dp, if (activeJob?.id == job.id) RedDim else Color(0xFF33262B), RoundedCornerShape(10.dp))
+                        .clickable { onSelectJob(job) }.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(job.topic, color = White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${job.format.name}  •  ${job.status.name}", color = Muted, fontSize = 8.sp)
+                    }
+                    Text("$${"%.2f".format(Locale.US, job.estimatedCostMinor / 100.0)} / $${"%.2f".format(Locale.US, job.budgetLimitMinor / 100.0)}",
+                        color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        if (activeJob != null) {
+            Divider(color = RedDim.copy(alpha = .7f))
+            Text("SELECTED JOB  •  ${activeJob.status.name}", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("ESTIMATED SPEND  $${"%.2f".format(Locale.US, activeJob.estimatedCostMinor / 100.0)}  /  CAP  $${"%.2f".format(Locale.US, activeJob.budgetLimitMinor / 100.0)}",
+                color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            if (!activeJob.error.isNullOrBlank()) Text(activeJob.error, color = Red, fontSize = 9.sp)
+            if (!activeJob.videoFile.isNullOrBlank() && File(activeJob.videoFile).exists()) {
+                Text("VIDEO PREVIEW", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                StudioVideoPreview(activeJob.videoFile, activeJob.format == VideoFormat.SHORT)
+            }
+        }
+
         if (hookOptions.size == 3) {
             Divider(color = RedDim.copy(alpha = .7f))
             Text("PICK YOUR OPENING HOOK  •  FIRST 2 SECONDS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -676,21 +732,68 @@ private fun StudioScreen(
                     Text(hook, color = White, fontSize = 11.sp, modifier = Modifier.weight(1f))
                 }
             }
+            Button(
+                onClick = onApplyHook,
+                enabled = !generating && activeJob?.status == StudioJobStatus.AWAITING_APPROVAL && selectedHook != activeJob.selectedHookIndex,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = RedDim, disabledContainerColor = Panel),
+                shape = RoundedCornerShape(10.dp)
+            ) { Text("REBUILD WITH SELECTED HOOK", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
         }
+
         if (draft.isNotBlank()) {
             Divider(color = RedDim.copy(alpha = .7f))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("SAVED SCRIPT", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = onClear) { Text("CLEAR", color = Red, fontSize = 9.sp) }
+                Text("VOICEOVER SCRIPT", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = onClear) { Text("CLEAR VIEW", color = Red, fontSize = 9.sp) }
             }
             Text(draft, color = White.copy(alpha = .9f), fontSize = 11.sp, lineHeight = 17.sp)
-            Text("NEXT: VOICE • VISUAL ASSETS • VIDEO ASSEMBLY", color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-        } else {
-            EmptyPanel("NO SCRIPT DRAFT YET", "Generate a script first. Your saved draft stays on this device and can be reviewed here.")
+        } else if (jobs.isEmpty()) {
+            EmptyPanel("NO STUDIO JOBS YET", "Enter a topic and a USD budget cap. Generated jobs and drafts are saved in Room on this device.")
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = onReject,
+                enabled = activeJob?.status == StudioJobStatus.AWAITING_APPROVAL && !generating,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = RedDim, disabledContainerColor = Panel),
+                shape = RoundedCornerShape(10.dp)
+            ) { Text("REJECT DRAFT", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+            Button(
+                onClick = { },
+                enabled = false,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Green, disabledContainerColor = Panel),
+                shape = RoundedCornerShape(10.dp)
+            ) { Text("APPROVE • YOUTUBE LOCKED", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
         }
         Text(
-            "PHASE 01 IS LIVE: SCRIPT ONLY. VIDEO RENDERING, MEDIA ASSETS AND PUBLISHING ARE NOT CONNECTED YET. NOTHING IS UPLOADED.",
+            "UPLOAD IS LOCKED UNTIL YOUTUBE OAUTH IS CONNECTED. APPROVAL WILL BE THE ONLY PUBLISHING PATH. MEDIA USED HERE IS RESTRICTED TO CC0 / PUBLIC DOMAIN IMAGES.",
             color = Muted.copy(alpha = .8f), fontSize = 8.sp, lineHeight = 12.sp, letterSpacing = .3.sp
         )
     }
+}
+
+@Composable
+private fun StudioVideoPreview(path: String, vertical: Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val videoView = remember(path) {
+        VideoView(context).apply {
+            setVideoPath(path)
+            setOnPreparedListener { player ->
+                player.isLooping = true
+                start()
+            }
+        }
+    }
+    DisposableEffect(videoView) {
+        onDispose { videoView.stopPlayback() }
+    }
+    AndroidView(
+        factory = { videoView },
+        modifier = Modifier.fillMaxWidth()
+            .aspectRatio(if (vertical) 9f / 16f else 16f / 9f)
+            .clip(RoundedCornerShape(12.dp))
+    )
 }
