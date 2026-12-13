@@ -1,26 +1,63 @@
 package com.ultron.studio
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.Locale
 import java.util.UUID
 
-/**
- * Platform-independent orchestration contract for ULTRON Studio.
- *
- * Provider implementations are supplied by the Android app. This module never
- * uploads content during prepare(); external publishing is reachable only via approve().
- */
 enum class StudioJobStatus {
-    QUEUED,
-    GENERATING_SCRIPT,
-    GENERATING_VOICE,
-    FETCHING_VISUALS,
-    ASSEMBLING,
-    AWAITING_APPROVAL,
-    APPROVED,
-    REJECTED,
-    PUBLISHING,
-    PUBLISHED,
-    FAILED
+    QUEUED, GENERATING_SCRIPT, GENERATING_VOICE, FETCHING_VISUALS, ASSEMBLING,
+    AWAITING_APPROVAL, APPROVED, REJECTED, PUBLISHING, PUBLISHED, FAILED
 }
+
+enum class VideoFormat(val aspectRatio: String) {
+    SHORT("9:16"), LONG_FORM("16:9")
+}
+
+data class ChannelCadence(val dailyLimit: Int = 2, val weeklyLimit: Int = 7) {
+    init {
+        require(dailyLimit > 0) { "Daily channel cap must be at least one." }
+        require(weeklyLimit >= dailyLimit) { "Weekly channel cap cannot be lower than the daily cap." }
+    }
+}
+
+data class StudioRequest(
+    val channelId: String = "default",
+    val format: VideoFormat = VideoFormat.SHORT,
+    val durationSeconds: Int = 45,
+    val cadence: ChannelCadence = ChannelCadence()
+) {
+    init {
+        require(channelId.isNotBlank()) { "Channel ID cannot be blank." }
+        when (format) {
+            VideoFormat.SHORT -> require(durationSeconds in 30..60) { "Shorts must be 30–60 seconds." }
+            VideoFormat.LONG_FORM -> require(durationSeconds in 61..3600) { "Long-form videos must be 61–3600 seconds." }
+        }
+    }
+}
+
+data class ScriptDraft(val body: String, val hookOptions: List<String>) {
+    init {
+        require(body.isNotBlank()) { "Script body cannot be blank." }
+        require(hookOptions.size == 3) { "Exactly three hook options are required." }
+        require(hookOptions.all { it.isNotBlank() && it.trim().split(Regex("\\s+")).size <= 6 }) {
+            "Each hook must be short enough to land in the first two seconds (maximum six words)."
+        }
+    }
+}
+
+data class CaptionWord(val text: String, val startMillis: Long, val endMillis: Long)
+
+data class VideoAssemblyInput(
+    val script: String,
+    val audioFile: String,
+    val visualFiles: List<String>,
+    val format: VideoFormat,
+    val durationSeconds: Int,
+    val captions: List<CaptionWord>,
+    val highlightWordByWord: Boolean = true
+)
 
 data class StudioJob(
     val id: String,
@@ -28,35 +65,41 @@ data class StudioJob(
     val budgetLimitMinor: Long,
     val estimatedCostMinor: Long,
     val status: StudioJobStatus,
+    val channelId: String = "default",
+    val format: VideoFormat = VideoFormat.SHORT,
+    val aspectRatio: String = VideoFormat.SHORT.aspectRatio,
+    val durationSeconds: Int = 45,
     val script: String? = null,
+    val scriptBody: String? = null,
+    val hookOptions: List<String> = emptyList(),
+    val selectedHookIndex: Int = 0,
     val audioFile: String? = null,
     val visualFiles: List<String> = emptyList(),
     val videoFile: String? = null,
     val publishedUrl: String? = null,
+    val createdAtEpochMillis: Long = System.currentTimeMillis(),
     val error: String? = null
-)
+) {
+    val selectedHook: String? get() = hookOptions.getOrNull(selectedHookIndex)
+}
 
 fun interface LlmProvider {
-    fun createScript(topic: String): String
+    fun createScript(topic: String): ScriptDraft
 }
 
 fun interface TtsProvider {
-    /** Returns a local audio file path. */
     fun synthesize(text: String): String
 }
 
 fun interface VisualProvider {
-    /** Returns local visual asset paths. */
     fun fetch(topic: String): List<String>
 }
 
 fun interface VideoAssembler {
-    /** Returns the assembled local video file path. */
-    fun assemble(script: String, audioFile: String, visualFiles: List<String>): String
+    fun assemble(input: VideoAssemblyInput): String
 }
 
 fun interface VideoPublisher {
-    /** This method is called only by StudioPipeline.approve(). */
     fun publish(videoFile: String): String
 }
 
@@ -66,20 +109,12 @@ interface StudioJobStore {
     fun all(): List<StudioJob>
 }
 
-/** In-memory store for core tests and early integration; Android Room replaces this. */
 class InMemoryStudioJobStore : StudioJobStore {
     private val jobs = linkedMapOf<String, StudioJob>()
 
-    @Synchronized
-    override fun save(job: StudioJob) {
-        jobs[job.id] = job
-    }
-
-    @Synchronized
-    override fun get(id: String): StudioJob? = jobs[id]
-
-    @Synchronized
-    override fun all(): List<StudioJob> = jobs.values.toList()
+    @Synchronized override fun save(job: StudioJob) { jobs[job.id] = job }
+    @Synchronized override fun get(id: String): StudioJob? = jobs[id]
+    @Synchronized override fun all(): List<StudioJob> = jobs.values.toList()
 }
 
 class StudioPipeline(
@@ -89,78 +124,113 @@ class StudioPipeline(
     private val assembler: VideoAssembler,
     private val publisher: VideoPublisher,
     private val store: StudioJobStore,
-    private val idFactory: () -> String = { UUID.randomUUID().toString() }
+    private val idFactory: () -> String = { UUID.randomUUID().toString() },
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val maxProviderAttempts: Int = 2,
+    private val sleeper: suspend (Long) -> Unit = { delay(it) }
 ) {
-    /**
-     * Creates a video draft and stops at AWAITING_APPROVAL.
-     * Cost is an estimate supplied by the caller; it is not a provider invoice.
-     */
-    @Synchronized
-    fun prepare(topic: String, budgetLimitMinor: Long, estimatedCostMinor: Long): StudioJob {
+    private val mutex = Mutex()
+
+    suspend fun prepare(
+        topic: String,
+        budgetLimitMinor: Long,
+        estimatedCostMinor: Long,
+        request: StudioRequest = StudioRequest()
+    ): StudioJob = mutex.withLock {
         require(topic.isNotBlank()) { "Topic cannot be blank." }
         require(budgetLimitMinor >= 0L) { "Budget cannot be negative." }
         require(estimatedCostMinor >= 0L) { "Estimated cost cannot be negative." }
         require(estimatedCostMinor <= budgetLimitMinor) {
             "Estimated cost exceeds this video's budget limit."
         }
+        require(maxProviderAttempts >= 1) { "At least one provider attempt is required." }
 
-        var job = StudioJob(
-            id = idFactory(),
-            topic = topic.trim(),
-            budgetLimitMinor = budgetLimitMinor,
-            estimatedCostMinor = estimatedCostMinor,
-            status = StudioJobStatus.QUEUED
+        val now = clock()
+        val job = StudioJob(
+            id = idFactory(), topic = topic.trim(), budgetLimitMinor = budgetLimitMinor,
+            estimatedCostMinor = estimatedCostMinor, status = StudioJobStatus.QUEUED,
+            channelId = request.channelId, format = request.format,
+            aspectRatio = request.format.aspectRatio, durationSeconds = request.durationSeconds,
+            createdAtEpochMillis = now
         )
+        val normalizedTopic = normalizeTopic(topic)
+        val existing = store.all().filter { it.channelId == request.channelId }
+        val duplicate = existing.any { normalizeTopic(it.topic) == normalizedTopic }
+        val dayStart = now - 24L * 60L * 60L * 1000L
+        val weekStart = now - 7L * 24L * 60L * 60L * 1000L
+        val lastDayCount = existing.count { it.createdAtEpochMillis >= dayStart }
+        val lastWeekCount = existing.count { it.createdAtEpochMillis >= weekStart }
+
+        if (duplicate || lastDayCount >= request.cadence.dailyLimit || lastWeekCount >= request.cadence.weeklyLimit) {
+            val reason = when {
+                duplicate -> "Duplicate topic blocked for this channel."
+                lastDayCount >= request.cadence.dailyLimit -> "Daily channel video cap reached."
+                else -> "Weekly channel video cap reached."
+            }
+            return@withLock job.copy(status = StudioJobStatus.FAILED, error = reason).also(store::save)
+        }
+
         store.save(job)
+        try {
+            var current = job.copy(status = StudioJobStatus.GENERATING_SCRIPT).also(store::save)
+            val draft = retryProvider { llm.createScript(current.topic) }
+            current = current.copy(
+                status = StudioJobStatus.GENERATING_VOICE,
+                scriptBody = draft.body,
+                hookOptions = draft.hookOptions,
+                selectedHookIndex = 0,
+                script = composeScript(draft.hookOptions[0], draft.body)
+            ).also(store::save)
 
-        return try {
-            job = job.copy(status = StudioJobStatus.GENERATING_SCRIPT)
-            store.save(job)
-            val script = llm.createScript(job.topic).also {
-                require(it.isNotBlank()) { "The script provider returned an empty script." }
-            }
+            val audio = retryProvider { tts.synthesize(current.script.orEmpty()) }
+                .also { require(it.isNotBlank()) { "The voice provider returned no audio file." } }
+            current = current.copy(status = StudioJobStatus.FETCHING_VISUALS, audioFile = audio).also(store::save)
 
-            job = job.copy(status = StudioJobStatus.GENERATING_VOICE, script = script)
-            store.save(job)
-            val audio = tts.synthesize(script).also {
-                require(it.isNotBlank()) { "The voice provider returned no audio file." }
-            }
-
-            job = job.copy(status = StudioJobStatus.FETCHING_VISUALS, audioFile = audio)
-            store.save(job)
-            val assets = visuals.fetch(job.topic).filter(String::isNotBlank)
+            val assets = retryProvider { visuals.fetch(current.topic) }.filter(String::isNotBlank)
             require(assets.isNotEmpty()) { "No usable visual assets were returned." }
+            current = current.copy(status = StudioJobStatus.ASSEMBLING, visualFiles = assets).also(store::save)
 
-            job = job.copy(status = StudioJobStatus.ASSEMBLING, visualFiles = assets)
-            store.save(job)
-            val video = assembler.assemble(script, audio, assets).also {
-                require(it.isNotBlank()) { "The assembler returned no video file." }
-            }
-
-            job.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video)
-                .also(store::save)
+            val video = assemble(current)
+            current.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).also(store::save)
         } catch (failure: Exception) {
             job.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Studio generation failed.")
                 .also(store::save)
         }
     }
 
-    /** The only publishing path. The UI must call this only after an explicit Approve tap. */
-    @Synchronized
-    fun approve(jobId: String): StudioJob {
+    suspend fun selectHook(jobId: String, hookIndex: Int): StudioJob = mutex.withLock {
+        val job = store.get(jobId) ?: throw NoSuchElementException("Studio job not found.")
+        check(job.status == StudioJobStatus.AWAITING_APPROVAL) {
+            "A hook can only be changed on a draft awaiting approval."
+        }
+        require(hookIndex in job.hookOptions.indices) { "Hook selection is out of range." }
+        if (hookIndex == job.selectedHookIndex) return@withLock job
+        val script = composeScript(job.hookOptions[hookIndex], job.scriptBody.orEmpty())
+        return@withLock try {
+            val audio = retryProvider { tts.synthesize(script) }
+                .also { require(it.isNotBlank()) { "The voice provider returned no audio file." } }
+            val updated = job.copy(
+                status = StudioJobStatus.ASSEMBLING, selectedHookIndex = hookIndex,
+                script = script, audioFile = audio
+            ).also(store::save)
+            val video = assemble(updated)
+            updated.copy(status = StudioJobStatus.AWAITING_APPROVAL, videoFile = video).also(store::save)
+        } catch (failure: Exception) {
+            job.copy(status = StudioJobStatus.FAILED, error = failure.message ?: "Hook update failed.")
+                .also(store::save)
+        }
+    }
+
+    suspend fun approve(jobId: String): StudioJob = mutex.withLock {
         val job = store.get(jobId) ?: throw NoSuchElementException("Studio job not found.")
         check(job.status == StudioJobStatus.AWAITING_APPROVAL) {
             "Only a draft awaiting approval can be published."
         }
         val video = job.videoFile?.takeIf(String::isNotBlank)
             ?: throw IllegalStateException("The draft has no assembled video file.")
-
-        var current = job.copy(status = StudioJobStatus.APPROVED)
-        store.save(current)
-        current = current.copy(status = StudioJobStatus.PUBLISHING)
-        store.save(current)
-
-        return try {
+        var current = job.copy(status = StudioJobStatus.APPROVED).also(store::save)
+        current = current.copy(status = StudioJobStatus.PUBLISHING).also(store::save)
+        try {
             current.copy(status = StudioJobStatus.PUBLISHED, publishedUrl = publisher.publish(video))
                 .also(store::save)
         } catch (failure: Exception) {
@@ -169,12 +239,48 @@ class StudioPipeline(
         }
     }
 
-    @Synchronized
-    fun reject(jobId: String): StudioJob {
+    suspend fun reject(jobId: String): StudioJob = mutex.withLock {
         val job = store.get(jobId) ?: throw NoSuchElementException("Studio job not found.")
         check(job.status == StudioJobStatus.AWAITING_APPROVAL) {
             "Only a draft awaiting approval can be rejected."
         }
-        return job.copy(status = StudioJobStatus.REJECTED).also(store::save)
+        job.copy(status = StudioJobStatus.REJECTED).also(store::save)
     }
+
+    private suspend fun <T> retryProvider(block: () -> T): T {
+        var lastFailure: Exception? = null
+        repeat(maxProviderAttempts) { attempt ->
+            try { return block() }
+            catch (failure: Exception) {
+                lastFailure = failure
+                if (attempt < maxProviderAttempts - 1) sleeper(500L * (attempt + 1))
+            }
+        }
+        throw lastFailure ?: IllegalStateException("Provider failed without an error.")
+    }
+
+    private fun assemble(job: StudioJob): String {
+        val script = job.script ?: error("Missing script.")
+        val words = script.split(Regex("\\s+")).filter(String::isNotBlank)
+        val totalMillis = job.durationSeconds * 1000L
+        val step = (totalMillis / words.size.coerceAtLeast(1)).coerceAtLeast(1L)
+        val captions = words.mapIndexed { index, word ->
+            CaptionWord(word, index * step, ((index + 1) * step).coerceAtMost(totalMillis))
+        }
+        return retryAssemble(job, script, captions)
+    }
+
+    private fun retryAssemble(job: StudioJob, script: String, captions: List<CaptionWord>): String {
+        val audio = job.audioFile ?: error("Missing voice audio.")
+        val result = assembler.assemble(
+            VideoAssemblyInput(script, audio, job.visualFiles, job.format, job.durationSeconds, captions)
+        )
+        require(result.isNotBlank()) { "The assembler returned no video file." }
+        return result
+    }
+
+    private fun composeScript(hook: String, body: String) = hook.trim() + "\\n" + body.trim()
+
+    private fun normalizeTopic(topic: String): String =
+        topic.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().replace(Regex("\\s+"), " ")
 }
