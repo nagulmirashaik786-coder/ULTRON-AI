@@ -33,7 +33,7 @@ class StudioPipelineTest {
         tts: TtsProvider = TtsProvider { VoiceoverResult("/tmp/voice.mp3", listOf(CaptionWord("spoken", 0, 350))) },
         assembler: VideoAssembler = VideoAssembler { _ -> "/tmp/draft.mp4" }
     ) = StudioPipeline(
-        llm = LlmProvider { ScriptDraft("A careful, reviewable script about $it.", hooks) },
+        llm = LlmProvider { topic, _, _ -> ScriptDraft("A careful, reviewable script about $topic.", hooks) },
         tts = tts,
         visuals = VisualProvider { listOf(VisualAsset("/tmp/visual-1.jpg", "https://commons.wikimedia.org/wiki/File:Example.jpg", "CC0", "Example Author")) },
         assembler = assembler,
@@ -218,7 +218,7 @@ class StudioPipelineTest {
         val publisher = FakePublisher()
         var providerCalled = false
         val pipeline = StudioPipeline(
-            llm = LlmProvider { providerCalled = true; ScriptDraft("script", hooks) },
+            llm = LlmProvider { _, _, _ -> providerCalled = true; ScriptDraft("script", hooks) },
             tts = TtsProvider { VoiceoverResult("audio", listOf(CaptionWord("spoken", 0, 350))) },
             visuals = VisualProvider { listOf(VisualAsset("visual", "https://commons.wikimedia.org/wiki/File:Example.jpg", "Public domain", "Example Author")) },
             assembler = VideoAssembler { _ -> "video" },
@@ -241,7 +241,7 @@ class StudioPipelineTest {
         val store = InMemoryStudioJobStore()
         val publisher = FakePublisher()
         val pipeline = StudioPipeline(
-            llm = LlmProvider { attempts++; if (attempts == 1) error("temporary") else ScriptDraft("script body", hooks) },
+            llm = LlmProvider { _, _, _ -> attempts++; if (attempts == 1) error("temporary") else ScriptDraft("script body", hooks) },
             tts = TtsProvider { "audio" },
             visuals = VisualProvider { listOf(VisualAsset("visual", "https://commons.wikimedia.org/wiki/File:Example.jpg", "Public domain", "Example Author")) },
             assembler = VideoAssembler { _ -> "video" },
@@ -261,7 +261,7 @@ class StudioPipelineTest {
         val publisher = FakePublisher()
         val store = InMemoryStudioJobStore()
         val pipeline = StudioPipeline(
-            llm = LlmProvider { throw IllegalStateException("provider unavailable") },
+            llm = LlmProvider { _, _, _ -> throw IllegalStateException("provider unavailable") },
             tts = TtsProvider { "audio" },
             visuals = VisualProvider { listOf(VisualAsset("visual", "https://commons.wikimedia.org/wiki/File:Example.jpg", "Public domain", "Example Author")) },
             assembler = VideoAssembler { _ -> "video" },
