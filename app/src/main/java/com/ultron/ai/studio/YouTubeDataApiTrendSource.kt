@@ -66,7 +66,7 @@ class YouTubeDataApiTrendSource(
                 "hl" to requestedLanguage.substringBefore('-').lowercase(Locale.ROOT)
             )
         )
-        return parseVideos(json, requestedLanguage)
+        return parseVideos(json)
     }
 
     private fun searchRecentNiche(niche: String, language: String): List<TrendVideo> {
@@ -110,7 +110,7 @@ class YouTubeDataApiTrendSource(
         return candidates.map { it.copy(viewCount = counts[it.videoId]) }
     }
 
-    private fun parseVideos(json: JSONObject, fallbackLanguage: String): List<TrendVideo> {
+    private fun parseVideos(json: JSONObject): List<TrendVideo> {
         val items = json.optJSONArray("items") ?: return emptyList()
         return (0 until items.length()).mapNotNull { index ->
             val item = items.optJSONObject(index) ?: return@mapNotNull null
