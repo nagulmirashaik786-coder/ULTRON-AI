@@ -100,6 +100,8 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     var studioTopic by remember { mutableStateOf(prefs.getString("studio_topic", "") ?: "") }
     var studioFormat by remember { mutableStateOf(prefs.getString("studio_format", "SHORT") ?: "SHORT") }
     var studioDraft by remember { mutableStateOf(prefs.getString("studio_draft", "") ?: "") }
+    var studioHookOptions by remember { mutableStateOf(prefs.getString("studio_hooks", "").orEmpty().split("\\n").filter { it.isNotBlank() }) }
+    var studioSelectedHook by remember { mutableStateOf(prefs.getInt("studio_selected_hook", 0)) }
     var studioStatus by remember { mutableStateOf(if (studioDraft.isBlank()) "READY TO CREATE A SCRIPT" else "SAVED SCRIPT DRAFT") }
     var studioGenerating by remember { mutableStateOf(false) }
     fun persistTasks() {
@@ -302,6 +304,9 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                             format = studioFormat,
                             onFormatChange = { studioFormat = it; prefs.edit().putString("studio_format", it).apply() },
                             draft = studioDraft,
+                            hookOptions = studioHookOptions,
+                            selectedHook = studioSelectedHook,
+                            onHookSelect = { index -> studioSelectedHook = index; prefs.edit().putInt("studio_selected_hook", index).apply() },
                             status = studioStatus,
                             generating = studioGenerating,
                             onGenerate = {
@@ -313,19 +318,23 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                                 } else {
                                     studioGenerating = true
                                     studioStatus = "GENERATING SCRIPT WITH GROQ..."
-                                    val length = if (studioFormat == "SHORT") "45–60 seconds, vertical YouTube Short" else "6–8 minutes, YouTube long-form"
+                                    val length = if (studioFormat == "SHORT") "30–60 seconds, vertical 9:16 YouTube Short" else "6–8 minutes, landscape 16:9 YouTube long-form"
                                     val prompt = "Create an original, fact-conscious $length video script about: $topic. " +
-                                        "Return a production-ready script in clear sections: TITLE, HOOK, VOICEOVER, " +
-                                        "VISUAL PLAN (6-10 numbered shots with specific visual descriptions), " +
-                                        "ON-SCREEN TEXT, and CTA. Use a natural spoken style. " +
-                                        "Do not invent statistics, quotations, sources, or factual claims. " +
+                                        "Start with exactly three alternative hook lines, each no more than six spoken words so it lands within the first two seconds. " +
+                                        "Format them exactly as HOOK OPTIONS: followed by lines 1. ... 2. ... 3. ... " +
+                                        "Then provide TITLE, VOICEOVER, VISUAL PLAN (6-10 numbered shots with specific visual descriptions), ON-SCREEN TEXT, and CTA. " +
+                                        "Keep the spoken style natural and creator-friendly. Do not invent statistics, quotations, sources, or factual claims. " +
                                         "If a claim needs verification, mark it [VERIFY]. Keep the voiceover appropriate to the requested duration."
                                     HybridBrain.ask(context, prompt, emptyList()) { answer, mode ->
                                         studioGenerating = false
                                         if (mode == "ONLINE AI" && answer.isNotBlank()) {
                                             studioDraft = answer
-                                            studioStatus = "SCRIPT DRAFT SAVED • REVIEW BEFORE PRODUCTION"
-                                            prefs.edit().putString("studio_draft", answer).putString("studio_topic", topic).apply()
+                                            studioHookOptions = Regex("(?m)^\\\\s*[1-3][.)]\\\\s*(.+)$").findAll(answer)
+                                                .take(3).map { it.groupValues[1].trim() }.filter { it.split(Regex("\\\\s+")).size <= 6 }.toList()
+                                            studioSelectedHook = 0
+                                            studioStatus = if (studioHookOptions.size == 3) "SCRIPT + 3 HOOK OPTIONS SAVED" else "SCRIPT SAVED • HOOK OPTIONS NEED REVIEW"
+                                            prefs.edit().putString("studio_draft", answer).putString("studio_topic", topic)
+                                                .putString("studio_hooks", studioHookOptions.joinToString("\\n")).putInt("studio_selected_hook", 0).apply()
                                         } else {
                                             studioStatus = answer.take(220)
                                         }
@@ -334,8 +343,10 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                             },
                             onClear = {
                                 studioDraft = ""
+                                studioHookOptions = emptyList()
+                                studioSelectedHook = 0
                                 studioStatus = "DRAFT CLEARED"
-                                prefs.edit().remove("studio_draft").apply()
+                                prefs.edit().remove("studio_draft").remove("studio_hooks").remove("studio_selected_hook").apply()
                             }
                         )
                     }
@@ -506,6 +517,9 @@ private fun StudioScreen(
     format: String,
     onFormatChange: (String) -> Unit,
     draft: String,
+    hookOptions: List<String>,
+    selectedHook: Int,
+    onHookSelect: (Int) -> Unit,
     status: String,
     generating: Boolean,
     onGenerate: () -> Unit,
@@ -571,6 +585,26 @@ private fun StudioScreen(
             Box(Modifier.size(7.dp).clip(CircleShape).background(if (generating) Cyan else Red))
             Spacer(Modifier.width(7.dp))
             Text(status, color = if (generating) Cyan else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+        }
+        if (hookOptions.size == 3) {
+            Divider(color = RedDim.copy(alpha = .7f))
+            Text("PICK YOUR OPENING HOOK  •  FIRST 2 SECONDS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            hookOptions.forEachIndexed { index, hook ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(if (selectedHook == index) Red.copy(alpha = .16f) else Void.copy(alpha = .55f))
+                        .border(1.dp, if (selectedHook == index) Red else Color(0xFF49313A), RoundedCornerShape(10.dp))
+                        .clickable { onHookSelect(index) }.padding(11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(if (selectedHook == index) Icons.Default.RadioButtonChecked else Icons.Default.RadioButtonUnchecked,
+                        null, tint = if (selectedHook == index) Red else Muted, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(9.dp))
+                    Text("HOOK ${index + 1}", color = if (selectedHook == index) Red else Muted, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    Spacer(Modifier.width(9.dp))
+                    Text(hook, color = White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                }
+            }
         }
         if (draft.isNotBlank()) {
             Divider(color = RedDim.copy(alpha = .7f))
