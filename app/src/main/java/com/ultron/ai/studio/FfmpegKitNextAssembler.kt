@@ -5,6 +5,7 @@ import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.ReturnCode
 import com.ultron.studio.VideoAssembler
 import com.ultron.studio.VideoAssemblyInput
+import com.ultron.studio.VideoFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -23,6 +24,7 @@ class FfmpegKitNextAssembler(private val context: Context) : VideoAssembler {
         val assFile = File(outputDir, "captions_${System.currentTimeMillis()}.ass")
         assFile.writeText(buildAss(input), Charsets.UTF_8)
 
+        val (width, height) = if (input.format == VideoFormat.SHORT) 1080 to 1920 else 1920 to 1080
         val imageCount = input.visualAssets.size
         val secondsPerImage = input.durationSeconds.toDouble() / imageCount
         val args = mutableListOf<String>()
@@ -34,8 +36,8 @@ class FfmpegKitNextAssembler(private val context: Context) : VideoAssembler {
         args += listOf("-i", quote(input.audioFile))
 
         val filters = input.visualAssets.mapIndexed { index, _ ->
-            "[$index:v]scale=1080:1920:force_original_aspect_ratio=increase," +
-                "crop=1080:1920,fps=30,setsar=1,trim=duration=$secondsPerImage," +
+            "[$index:v]scale=$width:$height:force_original_aspect_ratio=increase," +
+                "crop=$width:$height,fps=30,setsar=1,trim=duration=$secondsPerImage," +
                 "setpts=PTS-STARTPTS[v$index]"
         }.toMutableList()
         val concatInputs = input.visualAssets.indices.joinToString("") { "[v$it]" }
@@ -53,19 +55,14 @@ class FfmpegKitNextAssembler(private val context: Context) : VideoAssembler {
             append(" -map [vout] -map $audioIndex:a:0")
             append(" -t ${input.durationSeconds} -r 30")
             append(" -c:a aac -b:a 160k -shortest -movflags +faststart ")
-            append(quote(output.absolutePath))
         }
 
         // Prefer Android's hardware encoder; fall back to FFmpeg's built-in MPEG-4 encoder.
-        val hardware = FFmpegKit.execute("$baseCommand -c:v h264_mediacodec -b:v 5M")
+        val hardware = FFmpegKit.execute("$baseCommand -c:v h264_mediacodec -b:v 5M ${quote(output.absolutePath)}")
         val success = ReturnCode.isSuccess(hardware.returnCode)
         if (!success) {
             output.delete()
-            val softwareCommand = baseCommand.replace(
-                " -c:a aac",
-                " -c:v mpeg4 -q:v 3 -c:a aac"
-            )
-            val software = FFmpegKit.execute(softwareCommand)
+            val software = FFmpegKit.execute("$baseCommand -c:v mpeg4 -q:v 3 ${quote(output.absolutePath)}")
             if (!ReturnCode.isSuccess(software.returnCode)) {
                 output.delete()
                 throw IllegalStateException(
@@ -81,7 +78,6 @@ class FfmpegKitNextAssembler(private val context: Context) : VideoAssembler {
 
     private fun buildAss(input: VideoAssemblyInput): String {
         val words = input.captions
-        val fullLine = words.joinToString(" ") { escapeAss(it.text) }
         val events = words.mapIndexed { activeIndex, active ->
             val phrase = words.mapIndexed { index, word ->
                 val safe = escapeAss(word.text)
@@ -92,8 +88,8 @@ class FfmpegKitNextAssembler(private val context: Context) : VideoAssembler {
         return """
             [Script Info]
             ScriptType: v4.00+
-            PlayResX: 1080
-            PlayResY: 1920
+            PlayResX: ${if (input.format == VideoFormat.SHORT) 1080 else 1920}
+            PlayResY: ${if (input.format == VideoFormat.SHORT) 1920 else 1080}
             ScaledBorderAndShadow: yes
             WrapStyle: 2
 
