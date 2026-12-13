@@ -77,7 +77,7 @@ class WikimediaCommonsVisualProvider(private val context: Context) : VisualProvi
 
     private fun downloadImage(url: String, directory: File): File {
         val connection = URL(url).openConnection() as HttpURLConnection
-        try {
+        return try {
             connection.requestMethod = "GET"
             connection.connectTimeout = 12000
             connection.readTimeout = 30000
