@@ -256,3 +256,23 @@ private fun String.fromVisualAssetsJson(): List<VisualAsset> = runCatching {
         else VisualAsset(path, page, license, item.optString("attribution"))
     }
 }.getOrDefault(emptyList())
+
+
+class RoomStudioLearningLog(private val dao: StudioLearningDao) : StudioLearningLog {
+    override suspend fun append(record: StudioLearningRecord) {
+        dao.insert(
+            StudioLearningEntity(
+                id = record.id,
+                jobId = record.jobId,
+                channelId = record.channelId,
+                topic = record.topic,
+                eventType = record.eventType,
+                selectedHookIndex = record.selectedHookIndex,
+                createdAtEpochMillis = record.createdAtEpochMillis
+            )
+        )
+    }
+}
+
+fun createRoomStudioLearningLog(context: Context): RoomStudioLearningLog =
+    RoomStudioLearningLog(StudioRoomDatabase.get(context).studioLearningDao())
