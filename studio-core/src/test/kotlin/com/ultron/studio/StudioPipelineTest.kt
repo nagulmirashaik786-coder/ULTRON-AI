@@ -179,6 +179,32 @@ class StudioPipelineTest {
     }
 
     @Test
+    fun failedAttemptDoesNotBlockRetryOfSameTopic() = runBlocking {
+        var visualCalls = 0
+        var ids = 0
+        val pipeline = StudioPipeline(
+            llm = LlmProvider { topic, _, _ -> ScriptDraft("script body about $topic", hooks) },
+            tts = TtsProvider { VoiceoverResult("audio", listOf(CaptionWord("spoken", 0, 350))) },
+            visuals = VisualProvider {
+                visualCalls++
+                if (visualCalls <= 2) error("temporary asset outage")
+                listOf(VisualAsset("visual", "https://commons.wikimedia.org/wiki/File:Example.jpg", "CC0", "Example Author"))
+            },
+            assembler = VideoAssembler { _ -> "video" },
+            publisher = FakePublisher(),
+            store = InMemoryStudioJobStore(),
+            idFactory = { "retry-${++ids}" },
+            maxProviderAttempts = 2,
+            sleeper = {}
+        )
+        val cadence = ChannelCadence(dailyLimit = 1, weeklyLimit = 2)
+        val failed = pipeline.prepare("Retry same topic", 100, 0, StudioRequest(cadence = cadence))
+        assertEquals(StudioJobStatus.FAILED, failed.status)
+        val retried = pipeline.prepare("Retry same topic", 100, 0, StudioRequest(cadence = cadence))
+        assertEquals(StudioJobStatus.AWAITING_APPROVAL, retried.status)
+    }
+
+    @Test
     fun dailyAndWeeklyCapsAreScopedToChannel() = runBlocking {
         val (pipeline, _) = pipeline(FakePublisher(), clock = { 10_000_000L })
         val cap = ChannelCadence(dailyLimit = 2, weeklyLimit = 2)
