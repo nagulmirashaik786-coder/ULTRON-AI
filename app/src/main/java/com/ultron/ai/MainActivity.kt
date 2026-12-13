@@ -478,7 +478,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                     }
                 }
                 item {
-                    Text(if (tab == "STUDIO") "SCRIPT PHASE ACTIVE  •  NO VIDEO RENDER OR UPLOAD YET" else "LOCAL PROTOTYPE  •  USER CONTROLLED", color = Muted.copy(alpha = .65f), fontSize = 8.sp, letterSpacing = 1.sp)
+                    Text(if (tab == "STUDIO") "LOCAL VIDEO RENDER ACTIVE  •  CAPTION BURN-IN PENDING  •  UPLOAD LOCKED" else "LOCAL PROTOTYPE  •  USER CONTROLLED", color = Muted.copy(alpha = .65f), fontSize = 8.sp, letterSpacing = 1.sp)
                 }
             }
             Row(
