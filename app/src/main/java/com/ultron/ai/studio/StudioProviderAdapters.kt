@@ -50,5 +50,5 @@ class GroqStudioLlmProvider(private val context: Context) : LlmProvider {
 
 class ElevenLabsStudioTtsProvider(private val context: Context) : TtsProvider {
     override suspend fun synthesize(text: String): String =
-        UltronVoice.synthesizeToFile(context, text)
+        UltronVoice.synthesizeWithAlignment(context, text)
 }
