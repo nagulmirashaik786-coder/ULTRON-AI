@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.widget.VideoView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -38,7 +39,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import java.util.Locale
+import kotlinx.coroutines.launch
+import com.ultron.ai.studio.createRoomStudioJobStore
+import com.ultron.ai.studio.createStudioPipeline
+import com.ultron.studio.ChannelCadence
+import com.ultron.studio.StudioJob
+import com.ultron.studio.StudioJobStatus
+import com.ultron.studio.StudioRequest
+import com.ultron.studio.VideoFormat
+import com.ultron.studio.VideoPublisher
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -104,6 +115,22 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
     var studioSelectedHook by remember { mutableStateOf(prefs.getInt("studio_selected_hook", 0)) }
     var studioStatus by remember { mutableStateOf(if (studioDraft.isBlank()) "READY TO CREATE A SCRIPT" else "SAVED SCRIPT DRAFT") }
     var studioGenerating by remember { mutableStateOf(false) }
+    var studioBudgetUsd by remember { mutableStateOf("0.00") }
+    var studioJobs by remember { mutableStateOf<List<StudioJob>>(emptyList()) }
+    var studioActiveJobId by remember { mutableStateOf<String?>(null) }
+    val studioScope = rememberCoroutineScope()
+    val studioStore = remember(context) { createRoomStudioJobStore(context) }
+    val studioPipeline = remember(context) {
+        createStudioPipeline(context, VideoPublisher { _ ->
+            throw IllegalStateException("YouTube OAuth is not connected. Draft publishing is locked.")
+        })
+    }
+    LaunchedEffect(tab) {
+        if (tab == "STUDIO") {
+            studioJobs = runCatching { studioStore.all() }.getOrDefault(emptyList())
+            if (studioActiveJobId == null) studioActiveJobId = studioJobs.firstOrNull()?.id
+        }
+    }
     fun persistTasks() {
         prefs.edit().putStringSet("tasks", tasks.map { "${it.id}::${if (it.done) 1 else 0}::${it.title}" }.toSet()).apply()
     }
