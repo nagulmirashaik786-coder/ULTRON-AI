@@ -24,6 +24,15 @@ jobs:
           java-version: "17"
       - name: Install Nix
         uses: cachix/install-nix-action@v31
+      - name: Refresh FFmpegKitNext Nix toolchain
+        working-directory: third_party/ffmpeg-kit-next
+        run: |
+          # The pinned submodule still selects nixos-25.05 for its primary toolchain,
+          # while its web toolchain already uses nixos-26.05. Align the primary input
+          # with the upstream development toolchain to avoid the observed mixed-glibc
+          # apinames failure on current Ubuntu runners.
+          sed -i 's#nixos-25.05#nixos-26.05#g' flake.nix
+          nix flake update nixpkgs
       - name: Build FFmpegKitNext for OnePlus 9 (arm64)
         run: ./third_party/ffmpeg-kit-next/nix-android.sh -p android-r27d --no-output-redirection --enable-lib-libass --enable-lib-fontconfig --enable-lib-freetype --enable-lib-harfbuzz --disable-lib-fribidi --enable-lib-android-media-codec --disable-arch-arm-v7a --disable-arch-arm-v7a-neon --disable-arch-x86 --disable-arch-x86-64
       - name: Print FFmpegKitNext failure log
