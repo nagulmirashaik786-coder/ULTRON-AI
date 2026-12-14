@@ -94,8 +94,10 @@ fun CreatorStudioPanel(context: Context) {
         if (selectedVideo == null) {
             Text("NO VIDEO SELECTED", color = StudioMuted, fontSize = 10.sp, modifier = Modifier.padding(vertical = 24.dp))
         } else {
-            AndroidView(
-                modifier = Modifier.fillMaxWidth().height(210.dp).background(Color.Black, RoundedCornerShape(10.dp)),
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val previewHeight = (maxWidth * (9f / 16f)).coerceIn(160.dp, 360.dp)
+                AndroidView(
+                modifier = Modifier.fillMaxWidth().height(previewHeight).background(Color.Black, RoundedCornerShape(10.dp)),
                 factory = { viewContext ->
                     VideoView(viewContext).apply {
                         tag = selectedVideo.toString()
@@ -133,7 +135,8 @@ fun CreatorStudioPanel(context: Context) {
                     if (playing && !player.isPlaying) player.start()
                     if (!playing && player.isPlaying) player.pause()
                 }
-            )
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(formatStudioTime(positionMs), color = StudioMuted, fontSize = 10.sp)
