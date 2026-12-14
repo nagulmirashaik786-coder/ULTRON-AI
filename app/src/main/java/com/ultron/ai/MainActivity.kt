@@ -200,10 +200,16 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
     }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Red, background = Void, surface = Panel, onBackground = White, onSurface = White)) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF210A10), Void, Color(0xFF09090C))))) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF210A10), Void, Color(0xFF09090C))))) {
+            val compactLayout = maxWidth < 360.dp
+            val horizontalPadding = when {
+                maxWidth < 360.dp -> 12.dp
+                maxWidth >= 600.dp -> 28.dp
+                else -> 18.dp
+            }
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 108.dp),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).align(Alignment.TopCenter),
+                contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = 22.dp, bottom = 108.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 item {
@@ -217,7 +223,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                 }
                 item {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        RoboticCore(listening) {
+                        RoboticCore(listening, size = minOf(276.dp, maxWidth * 0.78f)) {
                             UltronVoice.stop()
                             listening = true
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -346,26 +352,26 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                 }
             }
             Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xF20A090D)).border(1.dp, Color(0xFF38202A)).navigationBarsPadding().padding(horizontal = 5.dp, vertical = 9.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().widthIn(max = 840.dp).background(Color(0xF20A090D)).border(1.dp, Color(0xFF38202A)).navigationBarsPadding().padding(horizontal = if (compactLayout) 2.dp else 5.dp, vertical = 9.dp),
                 horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically
             ) {
-                NavItem("CORE", tab == "CORE", Icons.Default.Bolt) { tab = "CORE" }
-                NavItem("AI", tab == "AI", Icons.Default.AutoAwesome) { tab = "AI" }
-                NavItem("TASKS", tab == "TASKS", Icons.Default.Checklist) { tab = "TASKS" }
-                NavItem("MEMORY", tab == "MEMORY", Icons.Default.Psychology) { tab = "MEMORY" }
-                NavItem("STUDIO", tab == "STUDIO", Icons.Default.Movie) { tab = "STUDIO"; heard = "CREATOR STUDIO READY" }
-                NavItem("DOWNLOADS", tab == "DOWNLOADS", Icons.Default.Download) { tab = "DOWNLOADS" }
+                NavItem("CORE", tab == "CORE", Icons.Default.Bolt, compactLayout) { tab = "CORE" }
+                NavItem("AI", tab == "AI", Icons.Default.AutoAwesome, compactLayout) { tab = "AI" }
+                NavItem("TASKS", tab == "TASKS", Icons.Default.Checklist, compactLayout) { tab = "TASKS" }
+                NavItem("MEMORY", tab == "MEMORY", Icons.Default.Psychology, compactLayout) { tab = "MEMORY" }
+                NavItem("STUDIO", tab == "STUDIO", Icons.Default.Movie, compactLayout) { tab = "STUDIO"; heard = "CREATOR STUDIO READY" }
+                NavItem("DOWNLOADS", tab == "DOWNLOADS", Icons.Default.Download, compactLayout) { tab = "DOWNLOADS" }
             }
         }
     }
 }
 
 @Composable
-private fun RoboticCore(listening: Boolean, onClick: () -> Unit) {
+private fun RoboticCore(listening: Boolean, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val infinite = rememberInfiniteTransition(label = "ultron")
     val pulse by infinite.animateFloat(.94f, 1.04f, infiniteRepeatable(tween(1250, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
     val rotation by infinite.animateFloat(0f, 360f, infiniteRepeatable(tween(18000, easing = LinearEasing)), label = "rotation")
-    Box(Modifier.size(276.dp).clickable { onClick() }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clickable { onClick() }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val c = center
             val r = size.minDimension * .42f
@@ -455,8 +461,8 @@ private fun ModuleTile(title: String, subtitle: String, icon: androidx.compose.u
     }
 }
 @Composable
-private fun NavItem(label: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(9.dp)).clickable { onClick() }.padding(horizontal = 8.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun NavItem(label: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, compact: Boolean, onClick: () -> Unit) {
+    Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).clickable { onClick() }.padding(horizontal = if (compact) 1.dp else 8.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, null, tint = if (selected) Red else Muted, modifier = Modifier.size(19.dp))
         Spacer(Modifier.height(3.dp))
         Text(label, color = if (selected) White else Muted, fontSize = 7.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, letterSpacing = .4.sp)
