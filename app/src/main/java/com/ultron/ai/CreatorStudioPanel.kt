@@ -51,6 +51,9 @@ fun CreatorStudioPanel(context: Context) {
     var exportMessage by remember { mutableStateOf("") }
     var captionText by remember { mutableStateOf("") }
     var subtitleMessage by remember { mutableStateOf("") }
+    var selectedMusic by remember { mutableStateOf<Uri?>(null) }
+    var musicExporting by remember { mutableStateOf(false) }
+    var musicMessage by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     LaunchedEffect(selectedVideo, playing) {
         while (selectedVideo != null && playing) {
@@ -70,6 +73,19 @@ fun CreatorStudioPanel(context: Context) {
         trimEndMs = 0
         exportMessage = ""
         videoView?.stopPlayback()
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // Some providers grant temporary access only.
+            }
+        }
+    }
+    val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        selectedMusic = uri
+        musicMessage = ""
         if (uri != null) {
             try {
                 context.contentResolver.takePersistableUriPermission(
@@ -222,6 +238,47 @@ fun CreatorStudioPanel(context: Context) {
                 Text(subtitleMessage, color = StudioMuted, fontSize = 10.sp)
             }
             Spacer(Modifier.height(14.dp))
+            Text("BACKGROUND MUSIC MIX", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            OutlinedButton(
+                onClick = { musicPicker.launch(arrayOf("audio/*")) },
+                modifier = Modifier.fillMaxWidth(),
+                border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
+            ) {
+                Text(if (selectedMusic == null) "SELECT MUSIC TRACK" else "CHANGE MUSIC TRACK", color = StudioWhite)
+            }
+            if (selectedMusic != null) {
+                Text("Music track selected. It will loop to match the trimmed video.", color = StudioMuted, fontSize = 10.sp)
+            }
+            Button(
+                onClick = {
+                    val source = selectedVideo
+                    val soundtrack = selectedMusic
+                    if (source != null && soundtrack != null && !musicExporting && trimEndMs > trimStartMs) {
+                        scope.launch {
+                            musicExporting = true
+                            musicMessage = "Mixing original audio with background music…"
+                            runCatching {
+                                UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs)
+                            }.onSuccess {
+                                musicMessage = "Mixed video saved to Movies/ULTRON."
+                            }.onFailure { error ->
+                                musicMessage = error.message ?: "Music mix export failed. Try another audio file."
+                            }
+                            musicExporting = false
+                        }
+                    }
+                },
+                enabled = selectedMusic != null && durationMs > 1000 &&
+                    trimEndMs > trimStartMs && !musicExporting && !exporting,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
+            ) {
+                Text(if (musicExporting) "MIXING AUDIO…" else "EXPORT VIDEO + MUSIC", fontWeight = FontWeight.Bold)
+            }
+            if (musicMessage.isNotBlank()) {
+                Text(musicMessage, color = StudioMuted, fontSize = 10.sp)
+            }
+            Spacer(Modifier.height(14.dp))
             Text("TRIM RANGE", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text("START  •  ${formatStudioTime(trimStartMs)}", color = StudioMuted, fontSize = 10.sp)
             Slider(
@@ -289,7 +346,7 @@ fun CreatorStudioPanel(context: Context) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM, MP4 EXPORT AND ON-SCREEN CAPTION PREVIEW. MULTI-CLIP EDITING, BURNED-IN CAPTIONS, MUSIC MIXING AND VOICE-OVER ARE NOT IMPLEMENTED YET.",
+            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM, MP4 EXPORT, SRT SUBTITLES AND BACKGROUND MUSIC MIX EXPORT. BURNED-IN CAPTIONS, MULTI-CLIP EDITING AND VOICE-OVER ARE NOT IMPLEMENTED YET.",
             color = StudioMuted, fontSize = 9.sp
         )
     }
