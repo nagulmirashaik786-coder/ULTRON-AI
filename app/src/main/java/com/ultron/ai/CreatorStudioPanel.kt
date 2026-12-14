@@ -316,7 +316,7 @@ private fun saveStudioSubtitle(context: Context, caption: String, startMs: Int, 
     }
     val subtitle = "1\n${timestamp(startMs)} --> ${timestamp(endMs)}\n${caption.trim()}\n"
     val filename = "ULTRON_subtitles_${System.currentTimeMillis()}.srt"
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
             put(MediaStore.MediaColumns.MIME_TYPE, "application/x-subrip")
