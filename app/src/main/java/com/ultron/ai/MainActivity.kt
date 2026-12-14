@@ -328,12 +328,14 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                             persistTasks()
                         })
                     }
+                } else if (tab == "STUDIO") {
+                    item { CreatorStudioPanel(context) }
                 } else {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             ModuleTile("AI THINKING CORE", "Open the hybrid AI assistant", Icons.Default.AutoAwesome) { tab = "AI" }
                             ModuleTile("MEDIA DOWNLOADER", "Download direct media links to this phone", Icons.Default.Download) { tab = "DOWNLOADS" }
-                            ModuleTile("CREATOR STUDIO", "Scripts, shorts and video workflows", Icons.Default.Movie) { heard = "CREATOR STUDIO SELECTED" }
+                            ModuleTile("CREATOR STUDIO", "Import and preview your own video footage", Icons.Default.Movie) { tab = "STUDIO"; heard = "CREATOR STUDIO READY" }
                             ModuleTile("CHANNEL COMMAND", "Manage channels after account authorization", Icons.Default.VideoLibrary) { heard = "CHANNEL CONTROL SELECTED" }
                             ModuleTile("AUTOMATION ENGINE", "Task orchestration and scheduled jobs", Icons.Default.AccountTree) { heard = "AUTOMATION ENGINE SELECTED" }
                         }
@@ -351,7 +353,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                 NavItem("AI", tab == "AI", Icons.Default.AutoAwesome) { tab = "AI" }
                 NavItem("TASKS", tab == "TASKS", Icons.Default.Checklist) { tab = "TASKS" }
                 NavItem("MEMORY", tab == "MEMORY", Icons.Default.Psychology) { tab = "MEMORY" }
-                NavItem("STUDIO", tab == "STUDIO", Icons.Default.Movie) { tab = "CORE"; heard = "CREATOR STUDIO IS A PLANNED MODULE" }
+                NavItem("STUDIO", tab == "STUDIO", Icons.Default.Movie) { tab = "STUDIO"; heard = "CREATOR STUDIO READY" }
                 NavItem("DOWNLOADS", tab == "DOWNLOADS", Icons.Default.Download) { tab = "DOWNLOADS" }
             }
         }
