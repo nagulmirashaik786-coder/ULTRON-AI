@@ -7,6 +7,14 @@ import java.net.URI
  * This does not attempt to extract streams from websites or defeat access controls.
  */
 object MediaUrlRules {
+    fun extractFirstUrl(sharedText: String?): String? {
+        if (sharedText.isNullOrBlank()) return null
+        return Regex("""https?://[^\s]+""", RegexOption.IGNORE_CASE)
+            .find(sharedText)?.value
+            ?.trimEnd('.', ',', ';', ')', ']', '}', '"')
+            ?.takeIf { it.isNotBlank() }
+    }
+
     fun validate(rawUrl: String): URI {
         val clean = rawUrl.trim()
         require(clean.isNotEmpty()) { "Paste a media URL first." }
