@@ -6,6 +6,21 @@ import org.junit.Test
 
 class MediaUrlRulesTest {
     @Test
+    fun extractsUrlFromSharedText() {
+        assertEquals("https://cdn.example.com/clip.mp4", MediaUrlRules.extractFirstUrl("Watch this: https://cdn.example.com/clip.mp4"))
+    }
+
+    @Test
+    fun trimsTrailingPunctuationFromSharedUrl() {
+        assertEquals("https://cdn.example.com/clip.mp4", MediaUrlRules.extractFirstUrl("https://cdn.example.com/clip.mp4."))
+    }
+
+    @Test
+    fun returnsNullWhenSharedTextHasNoUrl() {
+        assertEquals(null, MediaUrlRules.extractFirstUrl("just some text"))
+    }
+
+    @Test
     fun acceptsHttpsMediaUrl() {
         assertEquals("cdn.example.com", MediaUrlRules.validate("https://cdn.example.com/clip.mp4").host)
     }
