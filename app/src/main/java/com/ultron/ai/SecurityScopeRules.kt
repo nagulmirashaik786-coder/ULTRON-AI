@@ -12,7 +12,7 @@ object SecurityScopeRules {
     private val hostname = Regex(
         "^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(?:\\.(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))*$"
     )
-    private val ipv4 = Regex("^(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?:\\.(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}$")
+    private val ipv4 = Regex("^(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$")
 
     fun validate(targetInput: String, authorizationConfirmed: Boolean, purposeInput: String): Result {
         val target = targetInput.trim().removeSuffix(".")
@@ -24,7 +24,8 @@ object SecurityScopeRules {
             target.any { it.isWhitespace() }) {
             return Result(false, "Use one hostname or IPv4 address only; URLs, ports, wildcards and paths are not accepted.")
         }
-        if (!hostname.matches(target) && !ipv4.matches(target)) {
+        if ((!hostname.matches(target) && !ipv4.matches(target)) ||
+            (target.all { it.isDigit() || it == '.' } && !ipv4.matches(target))) {
             return Result(false, "The target is not a valid hostname or IPv4 address.")
         }
         if (!authorizationConfirmed) {
