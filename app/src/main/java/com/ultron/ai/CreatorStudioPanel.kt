@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
 
 private val StudioBackground = Color(0xFF111116)
 private val StudioRed = Color(0xFFFF2038)
@@ -31,9 +32,24 @@ private val StudioWhite = Color(0xFFF5F3F4)
 fun CreatorStudioPanel(context: Context) {
     var selectedVideo by remember { mutableStateOf<Uri?>(null) }
     var playing by remember { mutableStateOf(false) }
+    var videoView by remember { mutableStateOf<VideoView?>(null) }
+    var durationMs by remember { mutableIntStateOf(0) }
+    var positionMs by remember { mutableIntStateOf(0) }
+    LaunchedEffect(selectedVideo, playing) {
+        while (selectedVideo != null && playing) {
+            videoView?.let { view ->
+                if (view.duration > 0) durationMs = view.duration
+                if (view.isPlaying) positionMs = view.currentPosition.coerceAtLeast(0)
+            }
+            delay(250)
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         selectedVideo = uri
         playing = false
+        positionMs = 0
+        durationMs = 0
+        videoView?.stopPlayback()
         if (uri != null) {
             try {
                 context.contentResolver.takePersistableUriPermission(
@@ -75,22 +91,72 @@ fun CreatorStudioPanel(context: Context) {
                     VideoView(viewContext).apply {
                         tag = selectedVideo.toString()
                         setVideoURI(selectedVideo)
-                        setOnPreparedListener { if (playing) start() }
+                        setOnPreparedListener { player ->
+                            durationMs = player.duration.coerceAtLeast(0)
+                            if (playing) start()
+                        }
+                        setOnCompletionListener {
+                            playing = false
+                            positionMs = durationMs
+                        }
+                        videoView = this
                     }
                 },
-                update = { videoView ->
-                    if (videoView.tag != selectedVideo.toString()) {
-                        videoView.tag = selectedVideo.toString()
-                        videoView.setVideoURI(selectedVideo)
-                        videoView.setOnPreparedListener { if (playing) videoView.start() }
+                update = { player ->
+                    videoView = player
+                    if (player.tag != selectedVideo.toString()) {
+                        player.stopPlayback()
+                        player.tag = selectedVideo.toString()
+                        positionMs = 0
+                        durationMs = 0
+                        player.setVideoURI(selectedVideo)
+                        player.setOnPreparedListener { media ->
+                            durationMs = media.duration.coerceAtLeast(0)
+                            if (playing) player.start()
+                        }
+                        player.setOnCompletionListener {
+                            playing = false
+                            positionMs = durationMs
+                        }
                     }
-                    if (playing && !videoView.isPlaying) videoView.start()
-                    if (!playing && videoView.isPlaying) videoView.pause()
+                    if (playing && !player.isPlaying) player.start()
+                    if (!playing && player.isPlaying) player.pause()
                 }
             )
             Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatStudioTime(positionMs), color = StudioMuted, fontSize = 10.sp)
+                Text(formatStudioTime(durationMs), color = StudioMuted, fontSize = 10.sp)
+            }
+            Slider(
+                value = positionMs.toFloat().coerceIn(0f, durationMs.coerceAtLeast(1).toFloat()),
+                onValueChange = { value ->
+                    positionMs = value.toInt()
+                    videoView?.seekTo(positionMs)
+                },
+                valueRange = 0f..durationMs.coerceAtLeast(1).toFloat(),
+                enabled = durationMs > 0,
+                colors = SliderDefaults.colors(
+                    thumbColor = StudioRed,
+                    activeTrackColor = StudioRed,
+                    inactiveTrackColor = Color(0xFF49313A)
+                )
+            )
             OutlinedButton(
-                onClick = { playing = !playing }, modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    val player = videoView
+                    if (playing) {
+                        player?.pause()
+                        playing = false
+                    } else {
+                        if (durationMs > 0 && positionMs >= durationMs) {
+                            player?.seekTo(0)
+                            positionMs = 0
+                        }
+                        playing = true
+                        player?.start()
+                    }
+                }, modifier = Modifier.fillMaxWidth(),
                 border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, tint = StudioRed)
@@ -104,4 +170,11 @@ fun CreatorStudioPanel(context: Context) {
             color = StudioMuted, fontSize = 9.sp
         )
     }
+}
+
+private fun formatStudioTime(milliseconds: Int): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0) / 1000)
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return "%d:%02d".format(minutes, seconds)
 }
