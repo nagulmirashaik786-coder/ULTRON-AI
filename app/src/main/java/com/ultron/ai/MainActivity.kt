@@ -287,7 +287,9 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                     }
                 }
                 item { SectionHeading(if (tab == "MEMORY") "LEARNING MEMORY" else if (tab == "TASKS") "MISSION QUEUE" else "SYSTEM MODULES", "LIVE") }
-                if (tab == "AI") {
+                if (tab == "DOWNLOADS") {
+                    item { MediaDownloaderPanel(context) }
+                } else if (tab == "AI") {
                     item {
                         HybridBrainPanel(context = context, onSpeak = onSpeak)
                     }
@@ -313,6 +315,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             ModuleTile("AI THINKING CORE", "Open the hybrid AI assistant", Icons.Default.AutoAwesome) { tab = "AI" }
+                            ModuleTile("MEDIA DOWNLOADER", "Download direct media links to this phone", Icons.Default.Download) { tab = "DOWNLOADS" }
                             ModuleTile("CREATOR STUDIO", "Scripts, shorts and video workflows", Icons.Default.Movie) { heard = "CREATOR STUDIO SELECTED" }
                             ModuleTile("CHANNEL COMMAND", "Manage channels after account authorization", Icons.Default.VideoLibrary) { heard = "CHANNEL CONTROL SELECTED" }
                             ModuleTile("AUTOMATION ENGINE", "Task orchestration and scheduled jobs", Icons.Default.AccountTree) { heard = "AUTOMATION ENGINE SELECTED" }
@@ -332,7 +335,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                 NavItem("TASKS", tab == "TASKS", Icons.Default.Checklist) { tab = "TASKS" }
                 NavItem("MEMORY", tab == "MEMORY", Icons.Default.Psychology) { tab = "MEMORY" }
                 NavItem("STUDIO", tab == "STUDIO", Icons.Default.Movie) { tab = "CORE"; heard = "CREATOR STUDIO IS A PLANNED MODULE" }
-                NavItem("SYSTEM", tab == "SYSTEM", Icons.Default.Settings) { tab = "CORE"; heard = "SYSTEM SETTINGS MODULE IS PLANNED" }
+                NavItem("DOWNLOADS", tab == "DOWNLOADS", Icons.Default.Download) { tab = "DOWNLOADS" }
             }
         }
     }
