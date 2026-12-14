@@ -17,15 +17,29 @@ class StudioSubtitleFormatterTest {
         )
     }
 
-    @Test fun rejectsBlankCaptionAndInvalidRange() {
+    @Test fun formatsMultipleCuesInChronologicalOrder() {
+        val result = StudioSubtitleFormatter.formatCues(
+            listOf(
+                StudioCaptionCue("Second", 5000, 7000),
+                StudioCaptionCue("First", 1000, 3000)
+            )
+        )
+        assertEquals(
+            "1\n00:00:01,000 --> 00:00:03,000\nFirst\n\n" +
+                "2\n00:00:05,000 --> 00:00:07,000\nSecond\n",
+            result
+        )
+    }
+
+    @Test fun rejectsEmptyBlankInvalidAndOverlappingCues() {
+        assertThrows(IllegalArgumentException::class.java) { StudioSubtitleFormatter.formatCues(emptyList()) }
+        assertThrows(IllegalArgumentException::class.java) { StudioSubtitleFormatter.singleCue("  ", 0, 1000) }
+        assertThrows(IllegalArgumentException::class.java) { StudioSubtitleFormatter.singleCue("Caption", 1000, 1000) }
+        assertThrows(IllegalArgumentException::class.java) { StudioSubtitleFormatter.singleCue("Caption", -1, 1000) }
         assertThrows(IllegalArgumentException::class.java) {
-            StudioSubtitleFormatter.singleCue("  ", 0, 1000)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            StudioSubtitleFormatter.singleCue("Caption", 1000, 1000)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            StudioSubtitleFormatter.singleCue("Caption", -1, 1000)
+            StudioSubtitleFormatter.formatCues(
+                listOf(StudioCaptionCue("One", 0, 2000), StudioCaptionCue("Two", 1500, 3000))
+            )
         }
     }
 }
