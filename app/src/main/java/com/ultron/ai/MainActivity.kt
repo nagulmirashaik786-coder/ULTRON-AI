@@ -56,12 +56,17 @@ data class UltronTask(val id: Long, val title: String, val done: Boolean = false
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
+    private var sharedMediaUrl by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sharedMediaUrl = sharedTextUrl(intent)
         tts = TextToSpeech(this, this)
         setContent {
             UltronApp(
                 context = this,
+                sharedUrl = sharedMediaUrl,
+                onSharedUrlConsumed = { sharedMediaUrl = null },
                 onSpeak = { text ->
                     UltronVoice.speak(this, text) { message ->
                         android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
@@ -70,6 +75,17 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             )
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        sharedMediaUrl = sharedTextUrl(intent)
+    }
+
+    private fun sharedTextUrl(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_SEND) return null
+        return intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotBlank() }
+    }
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) tts?.language = Locale("en", "IN")
     }
@@ -77,7 +93,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 }
 
 @Composable
-private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
+private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed: () -> Unit, onSpeak: (String) -> Unit) {
     val prefs = remember { context.getSharedPreferences("ultron_core", Context.MODE_PRIVATE) }
     val tasks = remember {
         mutableStateListOf<UltronTask>().apply {
@@ -91,7 +107,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
         mutableStateListOf<String>().apply { addAll(prefs.getStringSet("lessons", emptySet()).orEmpty().sorted()) }
     }
     var command by remember { mutableStateOf("") }
-    var tab by remember { mutableStateOf("CORE") }
+    var tab by remember { mutableStateOf(if (!sharedUrl.isNullOrBlank()) "DOWNLOADS" else "CORE") }\n    LaunchedEffect(sharedUrl) { if (!sharedUrl.isNullOrBlank()) tab = "DOWNLOADS" }
     var heard by remember { mutableStateOf("AWAITING YOUR COMMAND") }
     var listening by remember { mutableStateOf(false) }
     val speechLanguages = listOf("English (India)" to "en-IN", "Telugu (India)" to "te-IN", "Hindi (India)" to "hi-IN")
@@ -286,9 +302,9 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                         MetricCard("LESSONS", lessons.size.toString(), "SAVED NOTES", Modifier.weight(1f))
                     }
                 }
-                item { SectionHeading(if (tab == "MEMORY") "LEARNING MEMORY" else if (tab == "TASKS") "MISSION QUEUE" else "SYSTEM MODULES", "LIVE") }
+                item { SectionHeading(if (tab == "MEMORY") "LEARNING MEMORY" else if (tab == "TASKS") "MISSION QUEUE" else if (tab == "DOWNLOADS") "MEDIA DOWNLOADS" else "SYSTEM MODULES", "LIVE") }
                 if (tab == "DOWNLOADS") {
-                    item { MediaDownloaderPanel(context) }
+                    item { MediaDownloaderPanel(context, initialUrl = sharedUrl, onUrlLoaded = onSharedUrlConsumed) }
                 } else if (tab == "AI") {
                     item {
                         HybridBrainPanel(context = context, onSpeak = onSpeak)
