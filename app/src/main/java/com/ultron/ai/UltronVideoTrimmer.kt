@@ -50,7 +50,7 @@ object UltronVideoTrimmer {
                     val info = MediaMuxer.BufferInfo()
                     val startUs = startMs.toLong() * 1000L
                     val endUs = endMs.toLong() * 1000L
-                    extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                    extractor.seekTo(startUs, MediaExtractor.SEEK_TO_NEXT_SYNC)
                     var wroteSamples = 0
                     while (true) {
                         buffer.clear()
