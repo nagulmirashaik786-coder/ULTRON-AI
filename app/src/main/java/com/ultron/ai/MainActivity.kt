@@ -107,7 +107,8 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
         mutableStateListOf<String>().apply { addAll(prefs.getStringSet("lessons", emptySet()).orEmpty().sorted()) }
     }
     var command by remember { mutableStateOf("") }
-    var tab by remember { mutableStateOf(if (!sharedUrl.isNullOrBlank()) "DOWNLOADS" else "CORE") }\n    LaunchedEffect(sharedUrl) { if (!sharedUrl.isNullOrBlank()) tab = "DOWNLOADS" }
+    var tab by remember { mutableStateOf(if (!sharedUrl.isNullOrBlank()) "DOWNLOADS" else "CORE") }
+    LaunchedEffect(sharedUrl) { if (!sharedUrl.isNullOrBlank()) tab = "DOWNLOADS" }
     var heard by remember { mutableStateOf("AWAITING YOUR COMMAND") }
     var listening by remember { mutableStateOf(false) }
     val speechLanguages = listOf("English (India)" to "en-IN", "Telugu (India)" to "te-IN", "Hindi (India)" to "hi-IN")
