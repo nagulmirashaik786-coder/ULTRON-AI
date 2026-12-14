@@ -1,11 +1,26 @@
 package com.ultron.ai
 
+data class StudioCaptionCue(val text: String, val startMs: Int, val endMs: Int)
+
 /** Pure SRT formatting helpers, kept independent of Android storage APIs. */
 object StudioSubtitleFormatter {
-    fun singleCue(caption: String, startMs: Int, endMs: Int): String {
-        require(caption.isNotBlank()) { "Enter caption text first." }
-        require(startMs >= 0 && endMs > startMs) { "Choose a valid subtitle time range." }
-        return "1\n${timestamp(startMs)} --> ${timestamp(endMs)}\n${caption.trim()}\n"
+    fun singleCue(caption: String, startMs: Int, endMs: Int): String =
+        formatCues(listOf(StudioCaptionCue(caption, startMs, endMs)))
+
+    /** Formats multiple captions in chronological order and rejects invalid or overlapping ranges. */
+    fun formatCues(cues: List<StudioCaptionCue>): String {
+        require(cues.isNotEmpty()) { "Add at least one caption." }
+        val ordered = cues.sortedBy { it.startMs }
+        ordered.forEach { cue ->
+            require(cue.text.isNotBlank()) { "Caption text cannot be blank." }
+            require(cue.startMs >= 0 && cue.endMs > cue.startMs) { "Choose a valid caption time range." }
+        }
+        ordered.zipWithNext().forEach { (current, next) ->
+            require(current.endMs <= next.startMs) { "Caption time ranges cannot overlap." }
+        }
+        return ordered.mapIndexed { index, cue ->
+            "${index + 1}\n${timestamp(cue.startMs)} --> ${timestamp(cue.endMs)}\n${cue.text.trim()}\n"
+        }.joinToString("\n")
     }
 
     fun timestamp(milliseconds: Int): String {
