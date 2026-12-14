@@ -1,0 +1,138 @@
+package com.ultron.ai
+
+import android.content.ContentValues
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileInputStream
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** Exports a trimmed video with a looping background music track using Media3 Transformer. */
+@OptIn(UnstableApi::class)
+object UltronMusicMixer {
+    suspend fun mixAndExport(
+        context: Context,
+        videoUri: Uri,
+        musicUri: Uri,
+        startMs: Int,
+        endMs: Int
+    ): Uri = withContext(Dispatchers.IO) {
+        require(startMs >= 0 && endMs > startMs) { "Choose a valid trim range." }
+        require(hasAudio(context, musicUri)) { "The selected music file has no readable audio track." }
+
+        val output = File(context.cacheDir, "ultron_mix_${System.currentTimeMillis()}.mp4")
+        if (output.exists()) output.delete()
+
+        val clipping = MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionMs(startMs.toLong())
+            .setEndPositionMs(endMs.toLong())
+            .build()
+        val videoItem = EditedMediaItem.Builder(
+            MediaItem.Builder().setUri(videoUri).setClippingConfiguration(clipping).build()
+        ).build()
+        val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(musicUri)).build()
+
+        val videoSequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(videoItem))
+        val musicSequence = EditedMediaItemSequence.withAudioFrom(listOf(musicItem))
+            .buildUpon()
+            .setIsLooping(true)
+            .build()
+        val composition = Composition.Builder(videoSequence, musicSequence).build()
+
+        try {
+            withContext(Dispatchers.Main.immediate) {
+                suspendCancellableCoroutine<Unit> { continuation ->
+                    val transformer = Transformer.Builder(context).build()
+                    val listener = object : Transformer.Listener {
+                        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                            transformer.removeListener(this)
+                            if (continuation.isActive) continuation.resume(Unit)
+                        }
+
+                        override fun onError(
+                            composition: Composition,
+                            exportResult: ExportResult,
+                            exportException: ExportException
+                        ) {
+                            transformer.removeListener(this)
+                            if (continuation.isActive) continuation.resumeWithException(exportException)
+                        }
+                    }
+                    transformer.addListener(listener)
+                    continuation.invokeOnCancellation {
+                        Handler(Looper.getMainLooper()).post {
+                            transformer.cancel()
+                            transformer.removeListener(listener)
+                        }
+                    }
+                    transformer.start(composition, output.absolutePath)
+                }
+            }
+            withContext(Dispatchers.IO) { saveToMovies(context, output) }
+        } finally {
+            output.delete()
+        }
+    }
+
+    private fun hasAudio(context: Context, uri: Uri): Boolean {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, uri)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+        } catch (_: Exception) {
+            false
+        } finally {
+            retriever.release()
+        }
+    }
+
+    private fun saveToMovies(context: Context, source: File): Uri {
+        val filename = "ULTRON_MIX_${System.currentTimeMillis()}.mp4"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, filename)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ULTRON")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                ?: error("Could not create the mixed video file.")
+            try {
+                resolver.openOutputStream(uri)?.use { output ->
+                    FileInputStream(source).use { input -> input.copyTo(output) }
+                } ?: error("Could not write the mixed video file.")
+                val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+                resolver.update(uri, ready, null, null)
+                uri
+            } catch (error: Throwable) {
+                resolver.delete(uri, null, null)
+                throw error
+            }
+        } else {
+            val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "ULTRON")
+            if (!directory.exists() && !directory.mkdirs()) error("Could not create the export folder.")
+            val target = File(directory, filename)
+            FileInputStream(source).use { input -> target.outputStream().use { input.copyTo(it) } }
+            Uri.fromFile(target)
+        }
+    }
+}
