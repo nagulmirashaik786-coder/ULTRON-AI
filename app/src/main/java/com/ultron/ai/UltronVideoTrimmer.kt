@@ -10,7 +10,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
@@ -54,6 +57,7 @@ object UltronVideoTrimmer {
                     extractor.seekTo(startUs, MediaExtractor.SEEK_TO_NEXT_SYNC)
                     var wroteSamples = 0
                     while (true) {
+                        currentCoroutineContext().ensureActive()
                         buffer.clear()
                         val size = extractor.readSampleData(buffer, 0)
                         if (size < 0) break
@@ -110,5 +114,7 @@ object UltronVideoTrimmer {
                     temp.delete()
                 }
             }
+        }.onFailure { error ->
+            if (error is CancellationException) throw error
         }
 }
