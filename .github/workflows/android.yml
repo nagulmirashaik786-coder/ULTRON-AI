@@ -1,34 +1,109 @@
-name: Build ULTRON Android APK
+name: ULTRON Cloud Build and Self-Check
 
 on:
   pull_request:
     branches: [ "main" ]
-  workflow_dispatch:
   push:
     branches: [ "main", "feature/hermes-integration-plan" ]
+  workflow_dispatch:
+
+concurrency:
+  group: ultron-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Unit tests and Android debug build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+
       - name: Run unit tests
-        run: gradle test
+        run: gradle --no-daemon test
+
       - name: Build debug APK
-        run: gradle assembleDebug
-      - name: Upload APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ULTRON-test-reports
+          path: app/build/test-results/test/**/*.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: ULTRON-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 30
+
+  report-failure:
+    name: Record CI failure for follow-up
+    if: failure()
+    needs: [ build ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Create or update a failure issue
+        uses: actions/github-script@v7
+        env:
+          FAILED_REF: ${{ github.ref }}
+          FAILED_SHA: ${{ github.sha }}
+          FAILED_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          script: |
+            const title = `[CI] Build or test failure: ${process.env.FAILED_REF}`;
+            const body = [
+              "The automated ULTRON cloud check failed.",
+              "",
+              `- Ref: ${process.env.FAILED_REF}`,
+              `- Commit: ${process.env.FAILED_SHA}`,
+              `- Run: ${process.env.FAILED_RUN}`,
+              "",
+              "Review the failed job logs, fix the root cause, and push a verified correction. This issue is a report; it does not claim that source code was automatically repaired."
+            ].join("\n");
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              per_page: 100
+            });
+            const existing = issues.find(issue => issue.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body
+              });
+            }
