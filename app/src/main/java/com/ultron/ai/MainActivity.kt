@@ -337,6 +337,10 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                     }
                 } else if (tab == "STUDIO") {
                     item { CreatorStudioPanel(context) }
+                } else if (tab == "AGENTS") {
+                    item { UltronAgentPanel() }
+                } else if (tab == "SECURITY") {
+                    item { UltronSecurityLabPanel() }
                 } else {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -344,6 +348,8 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                             ModuleTile("MEDIA DOWNLOADER", "Download direct media links to this phone", Icons.Default.Download) { tab = "DOWNLOADS" }
                             ModuleTile("CREATOR STUDIO", "Import and preview your own video footage", Icons.Default.Movie) { tab = "STUDIO"; heard = "CREATOR STUDIO READY" }
                             ModuleTile("CHANNEL COMMAND", "Manage channels after account authorization", Icons.Default.VideoLibrary) { heard = "CHANNEL CONTROL SELECTED" }
+                            ModuleTile("AI AGENT COORDINATOR", "Break a mission into specialist work streams", Icons.Default.AccountTree) { tab = "AGENTS" }
+                            ModuleTile("ETHICAL SECURITY LAB", "Validate authorised testing scope before lab activity", Icons.Default.Security) { tab = "SECURITY" }
                             ModuleTile("AUTOMATION ENGINE", "Task orchestration and scheduled jobs", Icons.Default.AccountTree) { heard = "AUTOMATION ENGINE SELECTED" }
                         }
                     }
