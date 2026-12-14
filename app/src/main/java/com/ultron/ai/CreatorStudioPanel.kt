@@ -1,6 +1,11 @@
 package com.ultron.ai
 
 import android.content.Context
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import java.io.File
 import android.net.Uri
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,6 +29,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val StudioBackground = Color(0xFF111116)
 private val StudioRed = Color(0xFFFF2038)
@@ -43,6 +50,7 @@ fun CreatorStudioPanel(context: Context) {
     var exporting by remember { mutableStateOf(false) }
     var exportMessage by remember { mutableStateOf("") }
     var captionText by remember { mutableStateOf("") }
+    var subtitleMessage by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     LaunchedEffect(selectedVideo, playing) {
         while (selectedVideo != null && playing) {
@@ -192,6 +200,27 @@ fun CreatorStudioPanel(context: Context) {
                     cursorColor = StudioRed
                 )
             )
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        subtitleMessage = "Exporting subtitle file…"
+                        subtitleMessage = runCatching {
+                            withContext(Dispatchers.IO) {
+                                saveStudioSubtitle(context, captionText, trimStartMs, trimEndMs)
+                            }
+                        }.fold(
+                            onSuccess = { "SRT saved: $it" },
+                            onFailure = { it.message ?: "Subtitle export failed." }
+                        )
+                    }
+                },
+                enabled = captionText.isNotBlank() && trimEndMs > trimStartMs,
+                modifier = Modifier.fillMaxWidth(),
+                border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
+            ) { Text("EXPORT SRT SUBTITLE", color = StudioWhite, fontWeight = FontWeight.Bold) }
+            if (subtitleMessage.isNotBlank()) {
+                Text(subtitleMessage, color = StudioMuted, fontSize = 10.sp)
+            }
             Spacer(Modifier.height(14.dp))
             Text("TRIM RANGE", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text("START  •  ${formatStudioTime(trimStartMs)}", color = StudioMuted, fontSize = 10.sp)
@@ -271,4 +300,46 @@ private fun formatStudioTime(milliseconds: Int): String {
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
     return "%d:%02d".format(minutes, seconds)
+}
+
+
+private fun saveStudioSubtitle(context: Context, caption: String, startMs: Int, endMs: Int): String {
+    require(caption.isNotBlank()) { "Enter caption text first." }
+    require(endMs > startMs) { "Choose a valid subtitle time range." }
+    fun timestamp(value: Int): String {
+        val safe = value.coerceAtLeast(0)
+        val hours = safe / 3_600_000
+        val minutes = (safe % 3_600_000) / 60_000
+        val seconds = (safe % 60_000) / 1_000
+        val millis = safe % 1_000
+        return "%02d:%02d:%02d,%03d".format(hours, minutes, seconds, millis)
+    }
+    val subtitle = "1\n\${timestamp(startMs)} --> \${timestamp(endMs)}\n\${caption.trim()}\n"
+    val filename = "ULTRON_subtitles_\${System.currentTimeMillis()}.srt"
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/x-subrip")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ULTRON")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: error("Could not create subtitle file.")
+        try {
+            resolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(subtitle) }
+                ?: error("Could not write subtitle file.")
+            val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            resolver.update(uri, ready, null, null)
+            "Downloads/ULTRON/$filename"
+        } catch (error: Throwable) {
+            resolver.delete(uri, null, null)
+            throw error
+        }
+    } else {
+        val folder = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "ULTRON")
+        if (!folder.exists() && !folder.mkdirs()) error("Could not create subtitle folder.")
+        File(folder, filename).writeText(subtitle, Charsets.UTF_8)
+        folder.absolutePath + "/" + filename
+    }
 }
