@@ -15,7 +15,7 @@ Keep ULTRON as the native Android owner-facing app and use NousResearch Hermes A
 
 ## Android compatibility findings (14 Dec 2026)
 
-The upstream Hermes documentation describes a dedicated Android/Termux AArch64 package and the commands `hermes setup`, `hermes --tui`, and `hermes-acp`. However, the current upstream Termux page also carries a prominent warning that the Termux package is currently broken and a fix is in progress. Treat installation as blocked until upstream removes that warning and a real OnePlus 9 install passes `hermes --version` and `hermes doctor`.
+The upstream Hermes documentation describes a dedicated Android/Termux AArch64 package and the commands `hermes setup`, `hermes --tui`, and `hermes-acp`. However, the current upstream Termux page (checked 14 Dec 2026) says the package is currently broken, no stable Termux release is published, and only a canary APT channel is available. Treat installation as blocked until upstream removes that warning and a real OnePlus 9 install passes `hermes --version` and `hermes doctor`. Do not use canary for the production integration.
 
 Upstream Termux guide:
 https://hermes-agent.nousresearch.com/docs/getting-started/termux
