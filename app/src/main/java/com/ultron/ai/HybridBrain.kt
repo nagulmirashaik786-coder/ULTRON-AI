@@ -60,17 +60,8 @@ object HybridBrain {
     }
 
     fun saveConfig(context: Context, endpoint: String, model: String, apiKey: String) {
-        require(endpoint.startsWith("https://", ignoreCase = true)) {
-            "Use a secure HTTPS API endpoint."
-        }
-        require(model.isNotBlank()) { "Enter a model name." }
         val cleanKey = apiKey.trim()
-        require(cleanKey.isNotEmpty() || readSecret(context).isNotBlank()) {
-            "Enter your Groq API key once. ULTRON will encrypt and remember it on this phone."
-        }
-        if (endpoint.contains("api.groq.com", ignoreCase = true) && cleanKey.isNotEmpty()) {
-            require(cleanKey.startsWith("gsk_")) { "This endpoint requires a Groq API key beginning with gsk_." }
-        }
+        ProviderConfigRules.validate(endpoint, model, cleanKey, readSecret(context).isNotBlank())
         val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("endpoint", endpoint.trim())
             .putString("model", model.trim())
