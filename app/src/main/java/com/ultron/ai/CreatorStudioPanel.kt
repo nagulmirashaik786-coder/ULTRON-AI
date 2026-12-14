@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Movie
@@ -17,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -40,6 +42,7 @@ fun CreatorStudioPanel(context: Context) {
     var trimEndMs by remember { mutableIntStateOf(0) }
     var exporting by remember { mutableStateOf(false) }
     var exportMessage by remember { mutableStateOf("") }
+    var captionText by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     LaunchedEffect(selectedVideo, playing) {
         while (selectedVideo != null && playing) {
@@ -96,8 +99,12 @@ fun CreatorStudioPanel(context: Context) {
         } else {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val previewHeight = (maxWidth * (9f / 16f)).coerceIn(160.dp, 360.dp)
+                Box(
+                    Modifier.fillMaxWidth().height(previewHeight)
+                        .background(Color.Black, RoundedCornerShape(10.dp))
+                ) {
                 AndroidView(
-                modifier = Modifier.fillMaxWidth().height(previewHeight).background(Color.Black, RoundedCornerShape(10.dp)),
+                modifier = Modifier.fillMaxSize(),
                 factory = { viewContext ->
                     VideoView(viewContext).apply {
                         tag = selectedVideo.toString()
@@ -136,6 +143,18 @@ fun CreatorStudioPanel(context: Context) {
                     if (!playing && player.isPlaying) player.pause()
                 }
                 )
+                if (captionText.isNotBlank()) {
+                    Text(
+                        captionText,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 14.dp)
+                            .background(Color(0xCC000000), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                }
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -154,6 +173,23 @@ fun CreatorStudioPanel(context: Context) {
                     thumbColor = StudioRed,
                     activeTrackColor = StudioRed,
                     inactiveTrackColor = Color(0xFF49313A)
+                )
+            )
+            Spacer(Modifier.height(14.dp))
+            Text("CAPTION PREVIEW", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(
+                value = captionText,
+                onValueChange = { captionText = it.take(500) },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Type your video caption…") },
+                minLines = 2,
+                maxLines = 3,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = StudioWhite,
+                    unfocusedTextColor = StudioWhite,
+                    focusedBorderColor = StudioRed,
+                    unfocusedBorderColor = Color(0xFF49313A),
+                    cursorColor = StudioRed
                 )
             )
             Spacer(Modifier.height(14.dp))
@@ -224,7 +260,7 @@ fun CreatorStudioPanel(context: Context) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "SINGLE-CLIP TRIM AND MP4 EXPORT ARE AVAILABLE IN THIS MILESTONE. MULTI-CLIP EDITING, CAPTIONS, MUSIC AND VOICE-OVER ARE NEXT.",
+            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM, MP4 EXPORT AND ON-SCREEN CAPTION PREVIEW. MULTI-CLIP EDITING, BURNED-IN CAPTIONS, MUSIC MIXING AND VOICE-OVER ARE NOT IMPLEMENTED YET.",
             color = StudioMuted, fontSize = 9.sp
         )
     }
