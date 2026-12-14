@@ -201,7 +201,8 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Red, background = Void, surface = Panel, onBackground = White, onSurface = White)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF210A10), Void, Color(0xFF09090C))))) {
-            val compactLayout = maxWidth < 360.dp
+            val availableWidth = maxWidth
+            val compactLayout = availableWidth < 360.dp
             val horizontalPadding = when {
                 maxWidth < 360.dp -> 12.dp
                 maxWidth >= 600.dp -> 28.dp
@@ -223,7 +224,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                 }
                 item {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        RoboticCore(listening, size = minOf(276.dp, maxWidth * 0.78f)) {
+                        RoboticCore(listening, coreSize = minOf(276.dp, availableWidth * 0.78f)) {
                             UltronVoice.stop()
                             listening = true
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -367,11 +368,11 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
 }
 
 @Composable
-private fun RoboticCore(listening: Boolean, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+private fun RoboticCore(listening: Boolean, coreSize: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val infinite = rememberInfiniteTransition(label = "ultron")
     val pulse by infinite.animateFloat(.94f, 1.04f, infiniteRepeatable(tween(1250, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
     val rotation by infinite.animateFloat(0f, 360f, infiniteRepeatable(tween(18000, easing = LinearEasing)), label = "rotation")
-    Box(Modifier.size(size).clickable { onClick() }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(coreSize).clickable { onClick() }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val c = center
             val r = size.minDimension * .42f
@@ -461,7 +462,7 @@ private fun ModuleTile(title: String, subtitle: String, icon: androidx.compose.u
     }
 }
 @Composable
-private fun NavItem(label: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, compact: Boolean, onClick: () -> Unit) {
+private fun RowScope.NavItem(label: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, compact: Boolean, onClick: () -> Unit) {
     Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).clickable { onClick() }.padding(horizontal = if (compact) 1.dp else 8.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, null, tint = if (selected) Red else Muted, modifier = Modifier.size(19.dp))
         Spacer(Modifier.height(3.dp))
