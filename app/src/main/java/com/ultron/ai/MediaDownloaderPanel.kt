@@ -23,8 +23,8 @@ private val DownloaderMuted = Color(0xFF9B9298)
 private val DownloaderWhite = Color(0xFFF5F3F4)
 
 @Composable
-fun MediaDownloaderPanel(context: Context) {
-    var url by remember { mutableStateOf("") }
+fun MediaDownloaderPanel(context: Context, initialUrl: String? = null, onUrlLoaded: () -> Unit = {}) {
+    var url by remember { mutableStateOf(initialUrl.orEmpty()) }\n    LaunchedEffect(initialUrl) {\n        if (!initialUrl.isNullOrBlank()) {\n            url = initialUrl\n            onUrlLoaded()\n        }\n    }
     var message by remember { mutableStateOf("Paste a direct media file URL to begin.") }
     var queued by remember { mutableStateOf(false) }
 
