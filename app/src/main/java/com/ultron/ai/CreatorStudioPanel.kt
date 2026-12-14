@@ -54,6 +54,8 @@ fun CreatorStudioPanel(context: Context) {
     var selectedMusic by remember { mutableStateOf<Uri?>(null) }
     var musicExporting by remember { mutableStateOf(false) }
     var musicMessage by remember { mutableStateOf("") }
+    var originalAudioVolume by remember { mutableFloatStateOf(1f) }
+    var musicVolume by remember { mutableFloatStateOf(0.35f) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(selectedVideo, playing) {
         while (selectedVideo != null && playing) {
@@ -249,6 +251,20 @@ fun CreatorStudioPanel(context: Context) {
             if (selectedMusic != null) {
                 Text("Music track selected. It will loop to match the trimmed video.", color = StudioMuted, fontSize = 10.sp)
             }
+            Text("ORIGINAL VIDEO AUDIO  •  ${(originalAudioVolume * 100).toInt()}%", color = StudioMuted, fontSize = 10.sp)
+            Slider(
+                value = originalAudioVolume,
+                onValueChange = { originalAudioVolume = it.coerceIn(0f, 1f) },
+                valueRange = 0f..1f,
+                colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed)
+            )
+            Text("BACKGROUND MUSIC  •  ${(musicVolume * 100).toInt()}%", color = StudioMuted, fontSize = 10.sp)
+            Slider(
+                value = musicVolume,
+                onValueChange = { musicVolume = it.coerceIn(0f, 1f) },
+                valueRange = 0f..1f,
+                colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed)
+            )
             Button(
                 onClick = {
                     val source = selectedVideo
@@ -258,7 +274,7 @@ fun CreatorStudioPanel(context: Context) {
                             musicExporting = true
                             musicMessage = "Mixing original audio with background music…"
                             runCatching {
-                                UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs)
+                                UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs, originalAudioVolume, musicVolume)
                             }.onSuccess {
                                 musicMessage = "Mixed video saved to Movies/ULTRON."
                             }.onFailure { error ->
@@ -346,7 +362,7 @@ fun CreatorStudioPanel(context: Context) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM, MP4 EXPORT, SRT SUBTITLES AND BACKGROUND MUSIC MIX EXPORT. BURNED-IN CAPTIONS, MULTI-CLIP EDITING AND VOICE-OVER ARE NOT IMPLEMENTED YET.",
+            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM, MP4 EXPORT, SRT SUBTITLES AND BACKGROUND MUSIC MIX WITH SEPARATE VOLUME CONTROLS. BURNED-IN CAPTIONS, MULTI-CLIP EDITING AND VOICE-OVER ARE NOT IMPLEMENTED YET.",
             color = StudioMuted, fontSize = 9.sp
         )
     }
