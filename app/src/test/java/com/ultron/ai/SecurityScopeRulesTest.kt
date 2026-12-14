@@ -25,6 +25,7 @@ class SecurityScopeRulesTest {
 
     @Test fun rejectsInvalidHostAndEmptyPurpose() {
         assertFalse(SecurityScopeRules.validate("not a host", true, "Authorized test").allowed)
+        assertFalse(SecurityScopeRules.validate("999.999.999.999", true, "Authorized test").allowed)
         assertFalse(SecurityScopeRules.validate("example.com", true, "short").allowed)
     }
 }
