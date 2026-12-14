@@ -11,6 +11,9 @@ import android.os.Looper
 import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.audio.ChannelMixingAudioProcessor
+import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -33,7 +36,9 @@ object UltronMusicMixer {
         videoUri: Uri,
         musicUri: Uri,
         startMs: Int,
-        endMs: Int
+        endMs: Int,
+        originalAudioVolume: Float,
+        musicVolume: Float
     ): Uri = withContext(Dispatchers.IO) {
         require(startMs >= 0 && endMs > startMs) { "Choose a valid trim range." }
         require(hasAudio(context, musicUri)) { "The selected music file has no readable audio track." }
@@ -47,8 +52,10 @@ object UltronMusicMixer {
             .build()
         val videoItem = EditedMediaItem.Builder(
             MediaItem.Builder().setUri(videoUri).setClippingConfiguration(clipping).build()
-        ).build()
-        val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(musicUri)).build()
+        ).setEffects(volumeEffects(originalAudioVolume)).build()
+        val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(musicUri))
+            .setEffects(volumeEffects(musicVolume))
+            .build()
 
         // Media3 1.8.x uses the Builder(List) constructor; the static factory
         // helpers were introduced in a later release.
@@ -92,6 +99,17 @@ object UltronMusicMixer {
         } finally {
             output.delete()
         }
+    }
+
+    private fun volumeEffects(volume: Float): Effects {
+        val safeVolume = volume.coerceIn(0f, 1f)
+        val processor = ChannelMixingAudioProcessor()
+        for (channels in 1..6) {
+            val matrix = ChannelMixingMatrix.createForConstantGain(channels, channels)
+                .scaleBy(safeVolume)
+            processor.putChannelMixingMatrix(matrix)
+        }
+        return Effects(listOf(processor), emptyList())
     }
 
     private fun hasAudio(context: Context, uri: Uri): Boolean {
