@@ -20,6 +20,8 @@ The upstream Hermes documentation describes a dedicated Android/Termux AArch64 p
 Upstream Termux guide:
 https://hermes-agent.nousresearch.com/docs/getting-started/termux
 
+The guide currently documents only the canary channel and explicitly warns that the package is unreliable. Its signing-key fingerprint must be verified exactly before any future install.
+
 Upstream installation guide:
 https://hermes-agent.nousresearch.com/docs/getting-started/installation
 
