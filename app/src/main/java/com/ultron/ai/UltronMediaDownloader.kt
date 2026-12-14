@@ -16,20 +16,7 @@ import java.net.URI
 object UltronMediaDownloader {
     fun enqueue(context: Context, rawUrl: String): Long {
         val cleanUrl = rawUrl.trim()
-        require(cleanUrl.isNotEmpty()) { "Paste a media URL first." }
-
-        val parsed = try {
-            URI(cleanUrl)
-        } catch (_: Exception) {
-            throw IllegalArgumentException("That URL is not valid.")
-        }
-
-        require(parsed.scheme.equals("https", true) || parsed.scheme.equals("http", true)) {
-            "Only HTTP and HTTPS download links are supported."
-        }
-        require(!parsed.host.isNullOrBlank() && parsed.userInfo == null) {
-            "The URL must have a valid host and must not contain embedded credentials."
-        }
+        MediaUrlRules.validate(cleanUrl)
 
         val extension = MimeTypeMap.getFileExtensionFromUrl(cleanUrl)
         val mimeType = MimeTypeMap.getSingleton()
