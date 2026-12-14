@@ -105,7 +105,7 @@ object UltronMusicMixer {
         val safeVolume = volume.coerceIn(0f, 1f)
         val processor = ChannelMixingAudioProcessor()
         for (channels in 1..6) {
-            val matrix = ChannelMixingMatrix.createForConstantGain(channels, channels)
+            val matrix = ChannelMixingMatrix.createForConstantPower(channels, minOf(channels, 2))
                 .scaleBy(safeVolume)
             processor.putChannelMixingMatrix(matrix)
         }
