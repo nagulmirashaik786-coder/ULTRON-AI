@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val StudioBackground = Color(0xFF111116)
 private val StudioRed = Color(0xFFFF2038)
@@ -35,6 +36,11 @@ fun CreatorStudioPanel(context: Context) {
     var videoView by remember { mutableStateOf<VideoView?>(null) }
     var durationMs by remember { mutableIntStateOf(0) }
     var positionMs by remember { mutableIntStateOf(0) }
+    var trimStartMs by remember { mutableIntStateOf(0) }
+    var trimEndMs by remember { mutableIntStateOf(0) }
+    var exporting by remember { mutableStateOf(false) }
+    var exportMessage by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(selectedVideo, playing) {
         while (selectedVideo != null && playing) {
             videoView?.let { view ->
@@ -49,6 +55,9 @@ fun CreatorStudioPanel(context: Context) {
         playing = false
         positionMs = 0
         durationMs = 0
+        trimStartMs = 0
+        trimEndMs = 0
+        exportMessage = ""
         videoView?.stopPlayback()
         if (uri != null) {
             try {
@@ -93,6 +102,7 @@ fun CreatorStudioPanel(context: Context) {
                         setVideoURI(selectedVideo)
                         setOnPreparedListener { player ->
                             durationMs = player.duration.coerceAtLeast(0)
+                            trimEndMs = durationMs
                             if (playing) start()
                         }
                         setOnCompletionListener {
@@ -112,6 +122,7 @@ fun CreatorStudioPanel(context: Context) {
                         player.setVideoURI(selectedVideo)
                         player.setOnPreparedListener { media ->
                             durationMs = media.duration.coerceAtLeast(0)
+                            trimEndMs = durationMs
                             if (playing) player.start()
                         }
                         player.setOnCompletionListener {
@@ -142,6 +153,50 @@ fun CreatorStudioPanel(context: Context) {
                     inactiveTrackColor = Color(0xFF49313A)
                 )
             )
+            Spacer(Modifier.height(14.dp))
+            Text("TRIM RANGE", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("START  •  ${formatStudioTime(trimStartMs)}", color = StudioMuted, fontSize = 10.sp)
+            Slider(
+                value = trimStartMs.toFloat().coerceIn(0f, durationMs.toFloat()),
+                onValueChange = { trimStartMs = it.toInt().coerceAtMost((trimEndMs - 500).coerceAtLeast(0)) },
+                valueRange = 0f..durationMs.coerceAtLeast(1).toFloat(),
+                enabled = durationMs > 1000,
+                colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed)
+            )
+            Text("END  •  ${formatStudioTime(trimEndMs)}", color = StudioMuted, fontSize = 10.sp)
+            Slider(
+                value = trimEndMs.toFloat().coerceIn(0f, durationMs.toFloat()),
+                onValueChange = { trimEndMs = it.toInt().coerceAtLeast((trimStartMs + 500).coerceAtMost(durationMs)) },
+                valueRange = 0f..durationMs.coerceAtLeast(1).toFloat(),
+                enabled = durationMs > 1000,
+                colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed)
+            )
+            Button(
+                onClick = {
+                    val source = selectedVideo
+                    if (source != null && !exporting && trimEndMs > trimStartMs) {
+                        scope.launch {
+                            exporting = true
+                            exportMessage = "Exporting trimmed video…"
+                            val result = UltronVideoTrimmer.trimAndExport(context, source, trimStartMs, trimEndMs)
+                            result.onSuccess { uri ->
+                                exportMessage = if (uri != null) "Saved to Movies/ULTRON." else "Export completed."
+                            }.onFailure { error ->
+                                exportMessage = error.message ?: "Export failed. Try another video format."
+                            }
+                            exporting = false
+                        }
+                    }
+                },
+                enabled = durationMs > 1000 && trimEndMs > trimStartMs && !exporting,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
+            ) {
+                Text(if (exporting) "EXPORTING…" else "EXPORT TRIMMED MP4", fontWeight = FontWeight.Bold)
+            }
+            if (exportMessage.isNotBlank()) {
+                Text(exportMessage, color = StudioMuted, fontSize = 10.sp)
+            }
             OutlinedButton(
                 onClick = {
                     val player = videoView
@@ -166,7 +221,7 @@ fun CreatorStudioPanel(context: Context) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "TRIM, CLIP ARRANGEMENT, CAPTIONS, MUSIC, VOICE-OVER AND EXPORT ARE NEXT DEVELOPMENT STAGES.",
+            "SINGLE-CLIP TRIM AND MP4 EXPORT ARE AVAILABLE IN THIS MILESTONE. MULTI-CLIP EDITING, CAPTIONS, MUSIC AND VOICE-OVER ARE NEXT.",
             color = StudioMuted, fontSize = 9.sp
         )
     }
