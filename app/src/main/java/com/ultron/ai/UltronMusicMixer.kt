@@ -108,7 +108,7 @@ object UltronMusicMixer {
 
     private fun saveToMovies(context: Context, source: File): Uri {
         val filename = "ULTRON_MIX_${System.currentTimeMillis()}.mp4"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, filename)
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
