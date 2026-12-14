@@ -50,9 +50,10 @@ object UltronMusicMixer {
         ).build()
         val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(musicUri)).build()
 
-        val videoSequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(videoItem))
-        val musicSequence = EditedMediaItemSequence.withAudioFrom(listOf(musicItem))
-            .buildUpon()
+        // Media3 1.8.x uses the Builder(List) constructor; the static factory
+        // helpers were introduced in a later release.
+        val videoSequence = EditedMediaItemSequence.Builder(listOf(videoItem)).build()
+        val musicSequence = EditedMediaItemSequence.Builder(listOf(musicItem))
             .setIsLooping(true)
             .build()
         val composition = Composition.Builder(videoSequence, musicSequence).build()
@@ -86,7 +87,8 @@ object UltronMusicMixer {
                     transformer.start(composition, output.absolutePath)
                 }
             }
-            withContext(Dispatchers.IO) { saveToMovies(context, output) }
+            val savedUri = withContext(Dispatchers.IO) { saveToMovies(context, output) }
+            savedUri
         } finally {
             output.delete()
         }
