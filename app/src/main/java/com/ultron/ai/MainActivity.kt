@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private fun sharedTextUrl(intent: Intent?): String? {
         if (intent?.action != Intent.ACTION_SEND) return null
-        return intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotBlank() }
+        return MediaUrlRules.extractFirstUrl(intent.getStringExtra(Intent.EXTRA_TEXT))
     }
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) tts?.language = Locale("en", "IN")
