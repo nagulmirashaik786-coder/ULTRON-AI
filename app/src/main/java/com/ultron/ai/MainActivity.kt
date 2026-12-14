@@ -195,7 +195,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                             Text("ULTRON", color = White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
                             Text("PERSONAL INTELLIGENCE SYSTEM  /  01", color = Muted, fontSize = 8.sp, letterSpacing = 1.5.sp)
                         }
-                        StatusPill("CORE ONLINE", Green)
+                        StatusPill("LOCAL CORE READY", Green)
                     }
                 }
                 item {
@@ -312,7 +312,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                 } else {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ModuleTile("AI THINKING CORE", "Reasoning engine connection point", Icons.Default.AutoAwesome) { heard = "AI CORE IS A PLANNED MODULE" }
+                            ModuleTile("AI THINKING CORE", "Open the hybrid AI assistant", Icons.Default.AutoAwesome) { tab = "AI" }
                             ModuleTile("CREATOR STUDIO", "Scripts, shorts and video workflows", Icons.Default.Movie) { heard = "CREATOR STUDIO SELECTED" }
                             ModuleTile("CHANNEL COMMAND", "Manage channels after account authorization", Icons.Default.VideoLibrary) { heard = "CHANNEL CONTROL SELECTED" }
                             ModuleTile("AUTOMATION ENGINE", "Task orchestration and scheduled jobs", Icons.Default.AccountTree) { heard = "AUTOMATION ENGINE SELECTED" }
@@ -320,7 +320,7 @@ private fun UltronApp(context: Context, onSpeak: (String) -> Unit) {
                     }
                 }
                 item {
-                    Text("LOCAL PROTOTYPE  •  NO CLOUD AI CONNECTED  •  USER CONTROLLED", color = Muted.copy(alpha = .65f), fontSize = 8.sp, letterSpacing = 1.sp)
+                    Text("LOCAL CORE  •  ONLINE AI OPTIONAL  •  USER CONTROLLED", color = Muted.copy(alpha = .65f), fontSize = 8.sp, letterSpacing = 1.sp)
                 }
             }
             Row(
