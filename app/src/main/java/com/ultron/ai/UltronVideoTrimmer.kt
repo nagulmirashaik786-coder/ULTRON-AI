@@ -2,6 +2,7 @@ package com.ultron.ai
 
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
@@ -47,7 +48,7 @@ object UltronVideoTrimmer {
                     }
                     activeMuxer.start()
                     val buffer = ByteBuffer.allocateDirect(maxBuffer.coerceAtMost(16 * 1024 * 1024))
-                    val info = MediaMuxer.BufferInfo()
+                    val info = MediaCodec.BufferInfo()
                     val startUs = startMs.toLong() * 1000L
                     val endUs = endMs.toLong() * 1000L
                     extractor.seekTo(startUs, MediaExtractor.SEEK_TO_NEXT_SYNC)
