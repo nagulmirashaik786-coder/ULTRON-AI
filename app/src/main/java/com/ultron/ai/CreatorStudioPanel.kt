@@ -379,15 +379,7 @@ private fun formatStudioTime(milliseconds: Int): String {
 private fun saveStudioSubtitle(context: Context, caption: String, startMs: Int, endMs: Int): String {
     require(caption.isNotBlank()) { "Enter caption text first." }
     require(endMs > startMs) { "Choose a valid subtitle time range." }
-    fun timestamp(value: Int): String {
-        val safe = value.coerceAtLeast(0)
-        val hours = safe / 3_600_000
-        val minutes = (safe % 3_600_000) / 60_000
-        val seconds = (safe % 60_000) / 1_000
-        val millis = safe % 1_000
-        return "%02d:%02d:%02d,%03d".format(hours, minutes, seconds, millis)
-    }
-    val subtitle = "1\n${timestamp(startMs)} --> ${timestamp(endMs)}\n${caption.trim()}\n"
+    val subtitle = StudioSubtitleFormatter.singleCue(caption, startMs, endMs)
     val filename = "ULTRON_subtitles_${System.currentTimeMillis()}.srt"
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         val values = ContentValues().apply {
