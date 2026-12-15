@@ -47,7 +47,7 @@ object UltronCaptionBurner {
     ): Uri = withContext(Dispatchers.IO) {
         require(startMs >= 0 && endMs > startMs) { "Choose a valid trim range." }
         val durationMs = endMs - startMs
-        val cues = StudioCaptionCue.parseSrt(srt, durationMs)
+        val cues = TimedStudioCaptionCue.parseSrt(srt, durationMs)
         require(cues.isNotEmpty()) { "Add at least one valid SRT caption cue." }
 
         val boundaries = (listOf(0, durationMs) + cues.flatMap { listOf(it.startMs, it.endMs) })
