@@ -56,6 +56,7 @@ data class UltronTask(val id: Long, val title: String, val done: Boolean = false
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
+    private var ttsReady = false
     private var sharedMediaUrl by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,9 +69,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 sharedUrl = sharedMediaUrl,
                 onSharedUrlConsumed = { sharedMediaUrl = null },
                 onSpeak = { text ->
-                    UltronVoice.speak(this, text) { message ->
-                        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
-                    }
+                    UltronVoice.speak(this, text) { message -> speakWithAndroidFallback(text, message) }
                 }
             )
         }
@@ -87,8 +86,32 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         return MediaUrlRules.extractFirstUrl(intent.getStringExtra(Intent.EXTRA_TEXT))
     }
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) tts?.language = Locale("en", "IN")
+        ttsReady = status == TextToSpeech.SUCCESS
+        if (ttsReady) {
+            val tag = getSharedPreferences("ultron_core", Context.MODE_PRIVATE)
+                .getString("voice_language", "en-IN") ?: "en-IN"
+            val preferred = Locale.forLanguageTag(tag)
+            val available = tts?.isLanguageAvailable(preferred) ?: TextToSpeech.LANG_NOT_SUPPORTED
+            tts?.language = if (available >= TextToSpeech.LANG_AVAILABLE) preferred else Locale("en", "IN")
+        }
     }
+
+    private fun speakWithAndroidFallback(text: String, onlineError: String) {
+        val tag = getSharedPreferences("ultron_core", Context.MODE_PRIVATE)
+            .getString("voice_language", "en-IN") ?: "en-IN"
+        val preferred = Locale.forLanguageTag(tag)
+        val available = tts?.isLanguageAvailable(preferred) ?: TextToSpeech.LANG_NOT_SUPPORTED
+        if (ttsReady && available >= TextToSpeech.LANG_AVAILABLE) {
+            tts?.language = preferred
+            val result = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ultron_fallback")
+            if (result != null && result != TextToSpeech.ERROR) {
+                android.widget.Toast.makeText(this, "Online voice unavailable. Using Android's built-in voice.", android.widget.Toast.LENGTH_LONG).show()
+                return
+            }
+        }
+        android.widget.Toast.makeText(this, onlineError, android.widget.Toast.LENGTH_LONG).show()
+    }
+
     override fun onDestroy() { UltronVoice.stop(); tts?.shutdown(); super.onDestroy() }
 }
 
