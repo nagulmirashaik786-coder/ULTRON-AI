@@ -43,6 +43,8 @@ fun CreatorStudioPanel(context: Context) {
     var selectedVideo by remember { mutableStateOf<Uri?>(null) }
     val clipQueue = remember { mutableStateListOf<Uri>() }
     var clipQueueMessage by remember { mutableStateOf("") }
+    var multiClipExporting by remember { mutableStateOf(false) }
+    var multiClipExportMessage by remember { mutableStateOf("") }
     var playing by remember { mutableStateOf(false) }
     var videoView by remember { mutableStateOf<VideoView?>(null) }
     var durationMs by remember { mutableIntStateOf(0) }
@@ -149,6 +151,31 @@ fun CreatorStudioPanel(context: Context) {
             Text("No clips queued yet.", color = StudioMuted, fontSize = 10.sp)
         }
         if (clipQueueMessage.isNotBlank()) Text(clipQueueMessage, color = StudioMuted, fontSize = 10.sp)
+        Button(
+            onClick = {
+                val clips = clipQueue.toList()
+                if (clips.isNotEmpty() && !multiClipExporting) {
+                    scope.launch {
+                        multiClipExporting = true
+                        multiClipExportMessage = "Combining ${clips.size} clips in queue order…"
+                        runCatching { UltronMultiClipExporter.export(context, clips) }
+                            .onSuccess { multiClipExportMessage = "Combined MP4 saved to Movies/ULTRON." }
+                            .onFailure { error ->
+                                multiClipExportMessage = error.message ?: "Combined export failed. Check that every clip is readable."
+                            }
+                        multiClipExporting = false
+                    }
+                }
+            },
+            enabled = clipQueue.isNotEmpty() && !multiClipExporting && !musicExporting && !exporting,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
+        ) {
+            Text(if (multiClipExporting) "COMBINING CLIPS…" else "EXPORT QUEUE AS ONE MP4", fontWeight = FontWeight.Bold)
+        }
+        if (multiClipExportMessage.isNotBlank()) {
+            Text(multiClipExportMessage, color = StudioMuted, fontSize = 10.sp)
+        }
         Spacer(Modifier.height(12.dp))
         if (selectedVideo == null) {
             Text("NO VIDEO SELECTED", color = StudioMuted, fontSize = 10.sp, modifier = Modifier.padding(vertical = 24.dp))
@@ -392,7 +419,7 @@ fun CreatorStudioPanel(context: Context) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM/EXPORT, SRT SUBTITLES, MUSIC MIX AND A REORDERABLE MULTI-CLIP QUEUE. COMBINED MULTI-CLIP EXPORT, BURNED-IN CAPTIONS AND VOICE-OVER ARE NOT IMPLEMENTED YET.",
+            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM/EXPORT, ORDERED MULTI-CLIP MP4 EXPORT, SRT SUBTITLES AND MUSIC MIX. BURNED-IN CAPTIONS AND VOICE-OVER ARE NOT IMPLEMENTED YET.",
             color = StudioMuted, fontSize = 9.sp
         )
     }
