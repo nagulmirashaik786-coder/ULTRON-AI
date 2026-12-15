@@ -50,7 +50,7 @@ object UltronVoice {
         require(cleanKey.isNotBlank() || readKey(context).isNotBlank()) {
             "ElevenLabs API key is not saved yet. Enter it once; ULTRON will remember it securely on this phone."
         }
-        require(cleanVoiceId.isNotBlank()) { "Enter your ElevenLabs voice ID." }
+        require(UltronVoiceRules.isValidVoiceId(cleanVoiceId)) { "Enter a valid ElevenLabs voice ID (letters, numbers, _ or -, up to 128 characters)." }
         require(!cleanKey.startsWith("gsk_", ignoreCase = true)) {
             "This is a Groq API key. Groq is for ULTRON chat; voice generation requires a separate ElevenLabs API key."
         }
@@ -83,8 +83,8 @@ object UltronVoice {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val voiceId = prefs.getString("voice_id", OFFICIAL_VOICE_ID).orEmpty()
         val key = readKey(context)
-        if (voiceId.isBlank() || key.isBlank()) {
-            main.post { onError(if (key.isBlank()) "ElevenLabs key missing. Open AI Settings and save your ElevenLabs API key." else "ULTRON voice ID is empty.") }
+        if (!UltronVoiceRules.isValidVoiceId(voiceId) || key.isBlank()) {
+            main.post { onError(if (key.isBlank()) "ElevenLabs key missing. Open AI Settings and save your ElevenLabs API key." else "ULTRON voice ID is invalid. Re-enter it in AI Settings.") }
             return
         }
 
