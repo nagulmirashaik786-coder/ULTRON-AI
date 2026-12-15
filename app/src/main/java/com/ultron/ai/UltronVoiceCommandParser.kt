@@ -10,7 +10,7 @@ data class ParsedVoiceCommand(
 }
 
 object UltronVoiceCommandParser {
-    private val addPrefixes = listOf("add task", "create task", "task add", "task create", "task add cheyyi", "kottha pani add cheyyi", "task jodo", "naya task banao")
+    private val addPrefixes = listOf("add task", "create task", "task add cheyyi", "task add", "task create", "kottha pani add cheyyi", "task jodo", "naya task banao")
     private val completePrefixes = listOf("complete task", "finish task", "task complete", "task finish", "task complete cheyyi", "pani poorthi cheyyi", "task poora karo")
     private val deletePrefixes = listOf("delete task", "remove task", "task delete", "task remove", "task delete cheyyi", "task hatao", "task mita do")
     private val listPhrases = listOf("show tasks", "list tasks", "my tasks", "task list", "tasks chupinchu", "naa tasks chupinchu", "task dikhao", "mere tasks dikhao")
@@ -23,9 +23,9 @@ object UltronVoiceCommandParser {
         if (listPhrases.any { text == it || text.startsWith("$it ") }) return ParsedVoiceCommand(ParsedVoiceCommand.Action.LIST_TASKS)
         val add = addPrefixes.firstOrNull { text.startsWith("$it ") || text == it }
         if (add != null) return ParsedVoiceCommand(ParsedVoiceCommand.Action.ADD_TASK, argument = input.trim().drop(add.length).trim().trimStart(':', '-', ' '))
-        val complete = completePrefixes.firstOrNull { text.startsWith("$it ") || text == it } ?: if (Regex("^task\\\\s+\\\\d+\\\\s+(complete|finish)(\\\\s+cheyyi)?$").matches(text)) "task" else null
+        val complete = completePrefixes.firstOrNull { text.startsWith("$it ") || text == it } ?: if (Regex("^task\\s+\\d+\\s+(complete|finish)(\\s+cheyyi)?$").matches(text)) "task" else null
         if (complete != null) return ParsedVoiceCommand(ParsedVoiceCommand.Action.COMPLETE_TASK, taskNumber = Regex("\\d+").find(text)?.value?.toIntOrNull())
-        val delete = deletePrefixes.firstOrNull { text.startsWith("$it ") || text == it } ?: if (Regex("^task\\\\s+\\\\d+\\\\s+(delete|remove)(\\\\s+cheyyi)?$").matches(text)) "task" else null
+        val delete = deletePrefixes.firstOrNull { text.startsWith("$it ") || text == it } ?: if (Regex("^task\\s+\\d+\\s+(delete|remove)(\\s+cheyyi)?$").matches(text)) "task" else null
         if (delete != null) return ParsedVoiceCommand(ParsedVoiceCommand.Action.DELETE_TASK, taskNumber = Regex("\\d+").find(text)?.value?.toIntOrNull())
         return null
     }
