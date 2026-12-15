@@ -23,9 +23,9 @@ object UltronVoiceCommandParser {
         if (listPhrases.any { text == it || text.startsWith("$it ") }) return ParsedVoiceCommand(ParsedVoiceCommand.Action.LIST_TASKS)
         val add = addPrefixes.firstOrNull { text.startsWith("$it ") || text == it }
         if (add != null) return ParsedVoiceCommand(ParsedVoiceCommand.Action.ADD_TASK, argument = input.trim().drop(add.length).trim().trimStart(':', '-', ' '))
-        val complete = completePrefixes.firstOrNull { text.startsWith("$it ") || text == it }
+        val complete = completePrefixes.firstOrNull { text.startsWith("$it ") || text == it } ?: if (Regex("^task\\\\s+\\\\d+\\\\s+(complete|finish)(\\\\s+cheyyi)?$").matches(text)) "task" else null
         if (complete != null) return ParsedVoiceCommand(ParsedVoiceCommand.Action.COMPLETE_TASK, taskNumber = Regex("\\d+").find(text)?.value?.toIntOrNull())
-        val delete = deletePrefixes.firstOrNull { text.startsWith("$it ") || text == it }
+        val delete = deletePrefixes.firstOrNull { text.startsWith("$it ") || text == it } ?: if (Regex("^task\\\\s+\\\\d+\\\\s+(delete|remove)(\\\\s+cheyyi)?$").matches(text)) "task" else null
         if (delete != null) return ParsedVoiceCommand(ParsedVoiceCommand.Action.DELETE_TASK, taskNumber = Regex("\\d+").find(text)?.value?.toIntOrNull())
         return null
     }
