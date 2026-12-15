@@ -173,18 +173,17 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
         if (!phrase.isNullOrBlank()) {
             command = phrase
             heard = "PROCESSING VOICE COMMAND"
-            val normalized = phrase.lowercase(Locale.ROOT)
-            when {
-                normalized.startsWith("add task") || normalized.startsWith("create task") -> {
-                    val title = phrase.substringAfter("task", "").trim().trimStart(':', '-', ' ')
+            val parsedCommand = UltronVoiceCommandParser.parse(phrase)
+            when (parsedCommand?.action) {
+                ParsedVoiceCommand.Action.ADD_TASK -> {
+                    val title = parsedCommand.argument
                     if (title.isNotBlank()) {
                         addTask(title)
                         onSpeak("Task added: $title")
                     } else onSpeak("Please say add task, followed by the task name.")
                 }
-                normalized.startsWith("complete task") || normalized.startsWith("finish task") -> {
-                    val number = Regex("\\d+").find(phrase)?.value?.toIntOrNull()
-                    val index = number?.minus(1)
+                ParsedVoiceCommand.Action.COMPLETE_TASK -> {
+                    val index = parsedCommand.taskNumber?.minus(1)
                     if (index != null && index in tasks.indices) {
                         val task = tasks[index]
                         tasks[index] = task.copy(done = true)
@@ -193,9 +192,8 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                         heard = "TASK MARKED COMPLETE"
                     } else onSpeak("Please say the task number, for example, complete task 2.")
                 }
-                normalized.startsWith("delete task") || normalized.startsWith("remove task") -> {
-                    val number = Regex("\\d+").find(phrase)?.value?.toIntOrNull()
-                    val index = number?.minus(1)
+                ParsedVoiceCommand.Action.DELETE_TASK -> {
+                    val index = parsedCommand.taskNumber?.minus(1)
                     if (index != null && index in tasks.indices) {
                         val removed = tasks.removeAt(index)
                         persistTasks()
@@ -203,14 +201,14 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                         heard = "TASK DELETED"
                     } else onSpeak("Please say the task number to delete.")
                 }
-                normalized.contains("show tasks") || normalized.contains("list tasks") || normalized == "my tasks" -> {
+                ParsedVoiceCommand.Action.LIST_TASKS -> {
                     val open = tasks.filterNot { it.done }
                     val summary = if (open.isEmpty()) "You have no pending tasks."
-                        else "You have ${open.size} pending tasks. " + open.take(8).mapIndexed { i, t -> "Task ${tasks.indexOf(t) + 1}: ${t.title}" }.joinToString(". ")
+                        else "You have ${open.size} pending tasks. " + open.take(8).map { t -> "Task ${tasks.indexOf(t) + 1}: ${t.title}" }.joinToString(". ")
                     heard = "TASK LIST READ"
                     onSpeak(summary)
                 }
-                normalized.contains("clear completed tasks") -> {
+                ParsedVoiceCommand.Action.CLEAR_COMPLETED -> {
                     val before = tasks.size
                     tasks.removeAll { it.done }
                     persistTasks()
@@ -218,7 +216,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                     heard = "COMPLETED TASKS CLEARED"
                     onSpeak("Removed $count completed tasks.")
                 }
-                else -> {
+                null -> {
                     heard = "ULTRON IS THINKING"
                     val history = HybridBrain.savedHistory(context)
                     HybridBrain.ask(context, phrase, history) { answer, mode ->
