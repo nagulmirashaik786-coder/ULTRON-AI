@@ -20,6 +20,7 @@ import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -34,46 +35,52 @@ import java.io.FileInputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Burns one caption into every frame of a selected trimmed clip. */
+/** Burns timestamped SRT cues into the trimmed video as sequential timed segments. */
 @OptIn(UnstableApi::class)
 object UltronCaptionBurner {
     suspend fun export(
         context: Context,
         source: Uri,
-        caption: String,
+        srt: String,
         startMs: Int,
         endMs: Int
     ): Uri = withContext(Dispatchers.IO) {
-        val cleanCaption = caption.trim()
-        require(cleanCaption.isNotEmpty()) { "Enter a caption before exporting." }
-        require(cleanCaption.length <= 500) { "Caption is too long." }
         require(startMs >= 0 && endMs > startMs) { "Choose a valid trim range." }
+        val durationMs = endMs - startMs
+        val cues = StudioCaptionCue.parseSrt(srt, durationMs)
+        require(cues.isNotEmpty()) { "Add at least one valid SRT caption cue." }
 
-        val styled = SpannableString(cleanCaption).apply {
-            setSpan(ForegroundColorSpan(Color.WHITE), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(BackgroundColorSpan(0xCC000000.toInt()), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        val overlaySettings = StaticOverlaySettings.Builder()
-            .setOverlayFrameAnchor(0f, -0.82f)
-            .setBackgroundFrameAnchor(0f, -0.82f)
-            .build()
-        val textOverlay = TextOverlay.createStaticTextOverlay(styled, overlaySettings)
-        val effects = Effects(emptyList(), listOf(OverlayEffect(listOf(textOverlay))))
-        val clippedMedia = MediaItem.Builder()
-            .setUri(source)
-            .setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(startMs.toLong())
-                    .setEndPositionMs(endMs.toLong())
+        val boundaries = (listOf(0, durationMs) + cues.flatMap { listOf(it.startMs, it.endMs) })
+            .distinct().sorted()
+        val editedItems = boundaries.zipWithNext().mapNotNull { (from, to) ->
+            if (to <= from) return@mapNotNull null
+            val activeCue = cues.firstOrNull { it.startMs <= from && it.endMs >= to }
+            val mediaItem = MediaItem.Builder()
+                .setUri(source)
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(startMs.toLong() + from)
+                        .setEndPositionMs(startMs.toLong() + to)
+                        .build()
+                ).build()
+            val effects = if (activeCue == null) Effects(emptyList(), emptyList()) else {
+                val styled = SpannableString(activeCue.text).apply {
+                    setSpan(ForegroundColorSpan(Color.WHITE), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(BackgroundColorSpan(0xCC000000.toInt()), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                val settings = StaticOverlaySettings.Builder()
+                    .setOverlayFrameAnchor(0f, -0.82f)
+                    .setBackgroundFrameAnchor(0f, -0.82f)
                     .build()
-            )
-            .build()
-        val editedItem = EditedMediaItem.Builder(clippedMedia).setEffects(effects).build()
-        val composition = Composition.Builder(
-            androidx.media3.transformer.EditedMediaItemSequence.Builder(listOf(editedItem)).build()
-        ).build()
-        val output = File(context.cacheDir, "ultron_caption_${System.currentTimeMillis()}.mp4")
+                val overlay = TextOverlay.createStaticTextOverlay(styled, settings)
+                Effects(emptyList(), listOf(OverlayEffect(listOf(overlay))))
+            }
+            EditedMediaItem.Builder(mediaItem).setEffects(effects).build()
+        }
+        require(editedItems.isNotEmpty()) { "No video segments were created." }
+        val composition = Composition.Builder(EditedMediaItemSequence.Builder(editedItems).build()).build()
+        val output = File(context.cacheDir, "ultron_timed_captions_${System.currentTimeMillis()}.mp4")
         try {
             withContext(Dispatchers.Main.immediate) {
                 suspendCancellableCoroutine<Unit> { continuation ->
@@ -83,11 +90,7 @@ object UltronCaptionBurner {
                             transformer.removeListener(this)
                             if (continuation.isActive) continuation.resume(Unit)
                         }
-                        override fun onError(
-                            composition: Composition,
-                            exportResult: ExportResult,
-                            exportException: ExportException
-                        ) {
+                        override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                             transformer.removeListener(this)
                             if (continuation.isActive) continuation.resumeWithException(exportException)
                         }
@@ -109,7 +112,7 @@ object UltronCaptionBurner {
     }
 
     private fun saveToMovies(context: Context, source: File): Uri {
-        val filename = "ULTRON_CAPTIONED_${System.currentTimeMillis()}.mp4"
+        val filename = "ULTRON_TIMED_CAPTIONS_${System.currentTimeMillis()}.mp4"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, filename)
@@ -124,8 +127,7 @@ object UltronCaptionBurner {
                 resolver.openOutputStream(uri)?.use { output ->
                     FileInputStream(source).use { input -> input.copyTo(output) }
                 } ?: error("Could not write captioned video.")
-                val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
-                resolver.update(uri, ready, null, null)
+                resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
                 return uri
             } catch (error: Throwable) {
                 resolver.delete(uri, null, null)
