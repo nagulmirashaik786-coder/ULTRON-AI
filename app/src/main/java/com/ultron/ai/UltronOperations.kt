@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val OpsPanel = Color(0xFF111116)
-private val OpsRed = Color(0xFFFF2038)
+private val OpsRed = Color(0xFF2F80FF)
 private val OpsMuted = Color(0xFF9B9298)
 private val OpsWhite = Color(0xFFF5F3F4)
 
@@ -46,13 +46,13 @@ object UltronAgentOrchestrator {
 fun UltronAgentPanel() {
     var mission by remember { mutableStateOf("") }
     var plan by remember { mutableStateOf(emptyList<AgentWork>()) }
-    Column(Modifier.fillMaxWidth().background(OpsPanel, RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF8D1425), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().background(OpsPanel, RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF174EA6), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row { Icon(Icons.Default.AccountTree, null, tint = OpsRed); Spacer(Modifier.width(8.dp)); Text("AGENT COORDINATOR", color = OpsWhite, fontWeight = FontWeight.Bold) }
         Text("Creates a specialist work plan on this device. It does not claim to run independent cloud agents.", color = OpsMuted, fontSize = 10.sp)
         OutlinedTextField(value = mission, onValueChange = { mission = it.take(1000) }, modifier = Modifier.fillMaxWidth(), label = { Text("Describe the mission") }, minLines = 2, maxLines = 4)
         Button(onClick = { plan = UltronAgentOrchestrator.plan(mission) }, enabled = mission.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = OpsRed)) { Text("GENERATE AGENT WORK PLAN") }
         plan.forEachIndexed { index, work ->
-            Column(Modifier.fillMaxWidth().background(Color(0xFF1A1015), RoundedCornerShape(10.dp)).padding(12.dp)) {
+            Column(Modifier.fillMaxWidth().background(Color(0xFF0B1B33), RoundedCornerShape(10.dp)).padding(12.dp)) {
                 Text("\${index + 1}. \${work.specialist}", color = OpsRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(work.responsibility, color = OpsWhite, fontSize = 11.sp)
                 Text("OUTPUT: \${work.output}", color = OpsMuted, fontSize = 9.sp)
@@ -68,7 +68,7 @@ fun UltronSecurityLabPanel() {
     var authorised by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf("No target has been checked.") }
     var allowed by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().background(OpsPanel, RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF8D1425), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().background(OpsPanel, RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF174EA6), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row { Icon(Icons.Default.Security, null, tint = OpsRed); Spacer(Modifier.width(8.dp)); Text("ETHICAL SECURITY LAB", color = OpsWhite, fontWeight = FontWeight.Bold) }
         Text("Scope pre-check only. This screen does not run a scan or attack.", color = OpsMuted, fontSize = 10.sp)
         OutlinedTextField(value = target, onValueChange = { target = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Single hostname or IPv4 address") }, singleLine = true)
