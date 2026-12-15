@@ -1,10 +1,10 @@
 package com.ultron.ai
 
-data class StudioCaptionCue(val startMs: Int, val endMs: Int, val text: String) {
+data class TimedStudioCaptionCue(val startMs: Int, val endMs: Int, val text: String) {
     companion object {
         private val timestamp = Regex("""(\d{2}):(\d{2}):(\d{2}),(\d{3})""")
 
-        fun parseSrt(input: String, videoDurationMs: Int): List<StudioCaptionCue> {
+        fun parseSrt(input: String, videoDurationMs: Int): List<TimedStudioCaptionCue> {
             require(videoDurationMs > 0) { "Video duration must be positive." }
             val normalized = input.replace("\r\n", "\n").replace('\r', '\n').trim()
             if (normalized.isEmpty()) return emptyList()
@@ -21,7 +21,7 @@ data class StudioCaptionCue(val startMs: Int, val endMs: Int, val text: String) 
                 require(end > start) { "Caption end time must be after its start time." }
                 require(text.isNotBlank()) { "Caption text cannot be empty." }
                 require(end <= videoDurationMs) { "A caption extends beyond the selected video duration." }
-                StudioCaptionCue(start, end, text)
+                TimedStudioCaptionCue(start, end, text)
             }.sortedBy { it.startMs }
             require(cues.size <= 200) { "A maximum of 200 caption cues is supported." }
             cues.zipWithNext().forEach { (a, b) ->
