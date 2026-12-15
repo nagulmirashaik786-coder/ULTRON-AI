@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val DownloaderPanel = Color(0xFF111116)
-private val DownloaderRed = Color(0xFFFF2038)
+private val DownloaderRed = Color(0xFF2F80FF)
 private val DownloaderMuted = Color(0xFF9B9298)
 private val DownloaderWhite = Color(0xFFF5F3F4)
 
@@ -37,7 +37,7 @@ fun MediaDownloaderPanel(context: Context, initialUrl: String? = null, onUrlLoad
     Column(
         Modifier.fillMaxWidth()
             .background(DownloaderPanel, RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0xFF8D1425), RoundedCornerShape(18.dp))
+            .border(1.dp, Color(0xFF174EA6), RoundedCornerShape(18.dp))
             .padding(16.dp)
     ) {
         Row {
@@ -62,7 +62,7 @@ fun MediaDownloaderPanel(context: Context, initialUrl: String? = null, onUrlLoad
             maxLines = 4,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = DownloaderRed,
-                unfocusedBorderColor = Color(0xFF49313A),
+                unfocusedBorderColor = Color(0xFF243B5B),
                 focusedTextColor = DownloaderWhite,
                 unfocusedTextColor = DownloaderWhite,
                 cursorColor = DownloaderRed
