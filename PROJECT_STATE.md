@@ -21,6 +21,7 @@ Native Android personal AI assistant for OnePlus 9 / Android 14, with red-and-bl
 - Default branch: main (do not merge or push to main without owner approval).
 - Application ID: com.ultron.ai
 - Kotlin + Jetpack Compose; compile/target SDK 35; min SDK 26; Java 17.
+- Android beta version: 1.1 (versionCode 2).
 - Media3 Transformer/effect/common 1.8.1.
 - GitHub Actions workflow: .github/workflows/android.yml
 - Workflow runs unit tests and assembleDebug, then uploads test reports and debug APK. This is cloud CI, not physical-device testing.
@@ -38,11 +39,12 @@ Native Android personal AI assistant for OnePlus 9 / Android 14, with red-and-bl
 ## Latest verified CI (2026-12-15)
 - Branch: feature/hermes-integration-plan
 - Commit: 0a6350462efd67c0c5e3c8bc52bb92418010b0cc
-- Workflow run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49590812946
+- Workflow run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49591597678
 - Result: unit tests passed; debug APK build passed; test report and APK artifacts uploaded.
 - APK artifact name: ULTRON-debug-apk
-- Artifact ID: 16905590046 (18,933,265 bytes)
+- Artifact ID: 16905855476 (18,933,265 bytes)
 - Artifact expires: 2027-01-14.
+- CI workflow now retries transient dependency/network failures (HTTP 429/502/503/504 and common connection timeouts) up to three attempts; deterministic code failures are not retried.
 - The APK has not yet been installed or tested on the owner's OnePlus 9. Media3 export behavior, microphone permission flow, and actual device playback remain unverified on hardware.
 
 ## Important limitations / not yet complete

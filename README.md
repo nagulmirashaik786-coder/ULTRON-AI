@@ -35,12 +35,13 @@ ULTRON is a user-controlled native Android personal AI assistant and creator-wor
 ## Build and verification
 GitHub Actions workflow: `.github/workflows/android.yml`
 
-The workflow runs unit tests and builds a debug APK, then uploads test reports and the APK artifact.
+The workflow runs unit tests and builds a debug APK, then uploads test reports and the APK artifact. Transient dependency/network failures are retried up to three times; deterministic build/test failures are not retried.
 
 Latest confirmed successful CI:
-- Commit: `0a6350462efd67c0c5e3c8bc52bb92418010b0cc`
-- Run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49590812946
-- APK artifact: `ULTRON-debug-apk` (artifact ID `16905590046`, expires 2027-01-14)
+- Android beta: `1.1` (version code `2`)
+- Commit: `96d42e3f272821259e564b1d9b6b2b812cd7b491`
+- Run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49591597678
+- APK artifact: `ULTRON-debug-apk` (artifact ID `16905855476`, expires 2027-01-14)
 
 The latest changes are on `feature/hermes-integration-plan`. Check the Actions page for the result of the newest commit before installing an APK. Do not merge to `main` without owner approval.
 
