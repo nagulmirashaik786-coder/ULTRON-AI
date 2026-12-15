@@ -4,10 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-class StudioCaptionCueTest {
+class TimedStudioCaptionCueTest {
     @Test
     fun parsesMultipleTimestampedCues() {
-        val cues = StudioCaptionCue.parseSrt(
+        val cues = TimedStudioCaptionCue.parseSrt(
             "1\n00:00:00,000 --> 00:00:01,250\nHello\n\n2\n00:00:01,250 --> 00:00:03,000\nSecond line",
             3000
         )
@@ -20,7 +20,7 @@ class StudioCaptionCueTest {
     @Test
     fun rejectsOverlappingCues() {
         assertThrows(IllegalArgumentException::class.java) {
-            StudioCaptionCue.parseSrt(
+            TimedStudioCaptionCue.parseSrt(
                 "1\n00:00:00,000 --> 00:00:02,000\nA\n\n2\n00:00:01,000 --> 00:00:03,000\nB",
                 4000
             )
@@ -30,7 +30,7 @@ class StudioCaptionCueTest {
     @Test
     fun rejectsCueBeyondTrimmedDuration() {
         assertThrows(IllegalArgumentException::class.java) {
-            StudioCaptionCue.parseSrt("1\n00:00:02,000 --> 00:00:04,000\nToo late", 3000)
+            TimedStudioCaptionCue.parseSrt("1\n00:00:02,000 --> 00:00:04,000\nToo late", 3000)
         }
     }
 }
