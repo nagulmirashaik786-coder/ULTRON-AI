@@ -1,9 +1,9 @@
-# ULTRON AI — Personal Command Intelligence
+# IGIRIS — Personal Command Intelligence
 
-ULTRON is a user-controlled native Android personal AI assistant and creator-workflow project.
+IGIRIS is a user-controlled native Android personal AI assistant and creator-workflow project.
 
 ## Product direction
-- Dark red/black robotic command interface.
+- Cool electric-blue and midnight-navy command interface with IGIRIS launcher branding.
 - English, Telugu, and Hindi interaction foundation.
 - Voice input, Android text-to-speech, and optional ElevenLabs speech.
 - Hybrid local/online AI foundation with encrypted provider-key storage.
