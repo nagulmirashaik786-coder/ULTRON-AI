@@ -44,9 +44,9 @@ import kotlin.math.sin
 
 private val Void = Color(0xFF050507)
 private val Panel = Color(0xFF111116)
-private val Panel2 = Color(0xFF1A1015)
-private val Red = Color(0xFFFF2038)
-private val RedDim = Color(0xFF8D1425)
+private val Panel2 = Color(0xFF0B1B33)
+private val Red = Color(0xFF2F80FF)
+private val RedDim = Color(0xFF174EA6)
 private val White = Color(0xFFF5F3F4)
 private val Muted = Color(0xFF9B9298)
 private val Cyan = Color(0xFF65DCE8)
@@ -232,7 +232,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
     }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Red, background = Void, surface = Panel, onBackground = White, onSurface = White)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF210A10), Void, Color(0xFF09090C))))) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF081A32), Void, Color(0xFF070F1E))))) {
             val availableWidth = maxWidth
             val compactLayout = availableWidth < 360.dp
             val horizontalPadding = when {
@@ -248,7 +248,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("ULTRON", color = White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+                            Text("IGIRIS", color = White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
                             Text("PERSONAL INTELLIGENCE SYSTEM  /  01", color = Muted, fontSize = 8.sp, letterSpacing = 1.5.sp)
                         }
                         StatusPill("LOCAL CORE READY", Green)
@@ -263,7 +263,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage)
-                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to ULTRON")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to IGIRIS")
                             }
                             try { launcher.launch(intent) } catch (_: Exception) {
                                 listening = false
@@ -306,7 +306,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                 }
                 item { SectionHeading("COMMAND DECK", "01  /  04") }
                 item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF281018), Color(0xFF111116)))).border(1.dp, RedDim.copy(alpha = .8f), RoundedCornerShape(18.dp)).padding(15.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF102747), Color(0xFF111116)))).border(1.dp, RedDim.copy(alpha = .8f), RoundedCornerShape(18.dp)).padding(15.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Terminal, null, tint = Red, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
@@ -319,7 +319,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                             placeholder = { Text("Add a task or record a lesson...", color = Muted, fontSize = 12.sp) },
                             singleLine = false, minLines = 1, maxLines = 3,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF49313A),
+                                focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF243B5B),
                                 focusedTextColor = White, unfocusedTextColor = White,
                                 cursorColor = Red, focusedContainerColor = Void.copy(alpha = .7f),
                                 unfocusedContainerColor = Void.copy(alpha = .7f)
@@ -353,7 +353,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                 } else if (tab == "MEMORY") {
                     if (lessons.isEmpty()) item { EmptyPanel("NO LESSONS RECORDED", "When a mistake happens, record the cause and the prevention rule here.") }
                     items(lessons.take(20)) { lesson ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).border(1.dp, Color(0xFF39212A), RoundedCornerShape(12.dp)).padding(13.dp), verticalAlignment = Alignment.Top) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).border(1.dp, Color(0xFF172B49), RoundedCornerShape(12.dp)).padding(13.dp), verticalAlignment = Alignment.Top) {
                             Icon(Icons.Default.Psychology, null, tint = Red, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(10.dp))
                             Text(lesson, color = White, fontSize = 11.sp)
@@ -392,7 +392,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                 }
             }
             Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().widthIn(max = 840.dp).background(Color(0xF20A090D)).border(1.dp, Color(0xFF38202A)).navigationBarsPadding().padding(horizontal = if (compactLayout) 2.dp else 5.dp, vertical = 9.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().widthIn(max = 840.dp).background(Color(0xF20A1424)).border(1.dp, Color(0xFF1C3558)).navigationBarsPadding().padding(horizontal = if (compactLayout) 2.dp else 5.dp, vertical = 9.dp),
                 horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically
             ) {
                 NavItem("CORE", tab == "CORE", Icons.Default.Bolt, compactLayout) { tab = "CORE" }
@@ -435,11 +435,11 @@ private fun RoboticCore(listening: Boolean, coreSize: androidx.compose.ui.unit.D
                 drawCircle(Red.copy(alpha = .8f), radius = 3.dp.toPx(), center = Offset(x,y))
             }
         }
-        Box(Modifier.size((154*pulse).dp).shadow(28.dp, CircleShape).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFFFF6B76), Color(0xFFD21C37), Color(0xFF5B0C1B), Color(0xFF10090E)))).border(2.dp, Red.copy(alpha = .9f), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size((154*pulse).dp).shadow(28.dp, CircleShape).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF70B7FF), Color(0xFF1E64D8), Color(0xFF102A52), Color(0xFF081426)))).border(2.dp, Red.copy(alpha = .9f), CircleShape), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Default.Memory, null, tint = White, modifier = Modifier.size(43.dp))
                 Spacer(Modifier.height(5.dp))
-                Text(if (listening) "LISTENING" else "ULTRON", color = White, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text(if (listening) "LISTENING" else "IGIRIS", color = White, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                 Text("COMMAND CORE", color = White.copy(alpha = .75f), fontSize = 7.sp, letterSpacing = 2.sp)
             }
         }
@@ -465,7 +465,7 @@ private fun SectionHeading(title: String, tag: String) {
 }
 @Composable
 private fun MetricCard(label: String, value: String, foot: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(13.dp)).background(Panel).border(1.dp, Color(0xFF39212A), RoundedCornerShape(13.dp)).padding(11.dp)) {
+    Column(modifier.clip(RoundedCornerShape(13.dp)).background(Panel).border(1.dp, Color(0xFF172B49), RoundedCornerShape(13.dp)).padding(11.dp)) {
         Text(label, color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
         Text(value, color = White, fontSize = 23.sp, fontWeight = FontWeight.Black)
         Text(foot, color = Red, fontSize = 7.sp, letterSpacing = .5.sp)
@@ -473,7 +473,7 @@ private fun MetricCard(label: String, value: String, foot: String, modifier: Mod
 }
 @Composable
 private fun TaskRow(task: UltronTask, onToggle: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).border(1.dp, if (task.done) Green.copy(alpha = .35f) else Color(0xFF39212A), RoundedCornerShape(12.dp)).clickable { onToggle() }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).border(1.dp, if (task.done) Green.copy(alpha = .35f) else Color(0xFF172B49), RoundedCornerShape(12.dp)).clickable { onToggle() }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (task.done) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (task.done) Green else Red, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Text(task.title, color = if (task.done) Muted else White, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -482,7 +482,7 @@ private fun TaskRow(task: UltronTask, onToggle: () -> Unit) {
 }
 @Composable
 private fun EmptyPanel(title: String, body: String) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).border(1.dp, Color(0xFF39212A), RoundedCornerShape(14.dp)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).border(1.dp, Color(0xFF172B49), RoundedCornerShape(14.dp)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Default.Inbox, null, tint = Red, modifier = Modifier.size(25.dp))
         Spacer(Modifier.height(8.dp)); Text(title, color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp)); Text(body, color = Muted, fontSize = 10.sp)
@@ -490,7 +490,7 @@ private fun EmptyPanel(title: String, body: String) {
 }
 @Composable
 private fun ModuleTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Brush.horizontalGradient(listOf(Panel2, Panel))).border(1.dp, Color(0xFF39212A), RoundedCornerShape(13.dp)).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Brush.horizontalGradient(listOf(Panel2, Panel))).border(1.dp, Color(0xFF172B49), RoundedCornerShape(13.dp)).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Red.copy(alpha = .12f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Red, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
