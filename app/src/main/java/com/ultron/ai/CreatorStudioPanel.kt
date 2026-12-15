@@ -1,6 +1,9 @@
 package com.ultron.ai
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaPlayer
 import android.content.ContentValues
 import android.os.Build
 import android.os.Environment
@@ -63,7 +66,25 @@ fun CreatorStudioPanel(context: Context) {
     var musicMessage by remember { mutableStateOf("") }
     var originalAudioVolume by remember { mutableFloatStateOf(1f) }
     var musicVolume by remember { mutableFloatStateOf(0.35f) }
+    var voiceRecording by remember { mutableStateOf(false) }
+    var voiceUri by remember { mutableStateOf<Uri?>(null) }
+    var voiceMessage by remember { mutableStateOf("") }
+    var voicePreviewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    val voiceRecorder = remember { UltronVoiceRecorder(context) }
+    val voicePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            runCatching { voiceUri = voiceRecorder.start(); voiceRecording = true; voiceMessage = "Recording voice-over…" }
+                .onFailure { voiceMessage = it.message ?: "Could not start recording." }
+        } else voiceMessage = "Microphone permission is required to record a voice-over."
+    }
     val scope = rememberCoroutineScope()
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { voiceRecorder.cancel() }
+            runCatching { voicePreviewPlayer?.release() }
+            voicePreviewPlayer = null
+        }
+    }
     LaunchedEffect(selectedVideo, playing) {
         while (selectedVideo != null && playing) {
             videoView?.let { view ->
@@ -345,6 +366,51 @@ fun CreatorStudioPanel(context: Context) {
                 Text(captionExportMessage, color = StudioMuted, fontSize = 10.sp)
             }
             Spacer(Modifier.height(14.dp))
+            Text("VOICE-OVER RECORDING", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Record narration with the phone microphone. The recording stays in this app until export.", color = StudioMuted, fontSize = 10.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        if (voiceRecording) {
+                            runCatching { voiceUri = voiceRecorder.stop(); voiceRecording = false; voiceMessage = "Voice-over recorded. Preview it before export." }
+                                .onFailure { voiceRecording = false; voiceMessage = it.message ?: "Could not finish recording." }
+                        } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            runCatching { voiceUri = voiceRecorder.start(); voiceRecording = true; voiceMessage = "Recording voice-over…" }
+                                .onFailure { voiceMessage = it.message ?: "Could not start recording." }
+                        } else voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (voiceRecording) Color(0xFF8B1E2D) else StudioRed)
+                ) { Text(if (voiceRecording) "STOP RECORDING" else "RECORD VOICE") }
+                OutlinedButton(
+                    onClick = {
+                        val uri = voiceUri
+                        if (uri != null && !voiceRecording) {
+                            runCatching {
+                                voicePreviewPlayer?.release()
+                                MediaPlayer.create(context, uri)?.also { player ->
+                                    voicePreviewPlayer = player
+                                    player.setOnCompletionListener { it.release(); if (voicePreviewPlayer === it) voicePreviewPlayer = null }
+                                    player.start()
+                                } ?: error("Could not preview this recording.")
+                                voiceMessage = "Playing voice-over preview."
+                            }.onFailure { voiceMessage = it.message ?: "Preview failed." }
+                        }
+                    },
+                    enabled = voiceUri != null && !voiceRecording,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
+                ) { Text("PREVIEW", color = StudioWhite) }
+            }
+            if (voiceUri != null && !voiceRecording) {
+                OutlinedButton(
+                    onClick = {
+                        runCatching { voicePreviewPlayer?.release(); voicePreviewPlayer = null; voiceUri = null; voiceMessage = "Voice-over recording removed." }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
+                ) { Text("DELETE VOICE-OVER", color = StudioRed) }
+            }
+            if (voiceMessage.isNotBlank()) Text(voiceMessage, color = StudioMuted, fontSize = 10.sp)
             Text("BACKGROUND MUSIC MIX", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             OutlinedButton(
                 onClick = { musicPicker.launch(arrayOf("audio/*")) },
@@ -379,7 +445,7 @@ fun CreatorStudioPanel(context: Context) {
                             musicExporting = true
                             musicMessage = "Mixing original audio with background music…"
                             runCatching {
-                                UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs, originalAudioVolume, musicVolume)
+                                UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs, originalAudioVolume, musicVolume, voiceUri)
                             }.onSuccess {
                                 musicMessage = "Mixed video saved to Movies/ULTRON."
                             }.onFailure { error ->
@@ -394,7 +460,7 @@ fun CreatorStudioPanel(context: Context) {
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
             ) {
-                Text(if (musicExporting) "MIXING AUDIO…" else "EXPORT VIDEO + MUSIC", fontWeight = FontWeight.Bold)
+                Text(if (musicExporting) "MIXING AUDIO…" else if (voiceUri != null) "EXPORT VIDEO + MUSIC + VOICE" else "EXPORT VIDEO + MUSIC", fontWeight = FontWeight.Bold)
             }
             if (musicMessage.isNotBlank()) {
                 Text(musicMessage, color = StudioMuted, fontSize = 10.sp)
@@ -467,7 +533,7 @@ fun CreatorStudioPanel(context: Context) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM/EXPORT, ORDERED MULTI-CLIP MP4 EXPORT, SRT SUBTITLES AND MUSIC MIX. TIMED SRT CAPTIONS CAN BE BURNED INTO VIDEO. VOICE-OVER IS NOT IMPLEMENTED YET.",
+            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM/EXPORT, ORDERED MULTI-CLIP MP4 EXPORT, SRT SUBTITLES AND MUSIC MIX. TIMED SRT CAPTIONS CAN BE BURNED INTO VIDEO. VOICE-OVER RECORDING AND PREVIEW ARE AVAILABLE; MIXED VOICE-OVER EXPORT IS AVAILABLE WITH A MUSIC TRACK.",
             color = StudioMuted, fontSize = 9.sp
         )
     }
