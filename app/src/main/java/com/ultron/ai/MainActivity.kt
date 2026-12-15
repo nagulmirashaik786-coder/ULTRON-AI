@@ -69,8 +69,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 sharedUrl = sharedMediaUrl,
                 onSharedUrlConsumed = { sharedMediaUrl = null },
                 onSpeak = { text ->
+                    tts?.stop()
                     UltronVoice.speak(this, text) { message -> speakWithAndroidFallback(text, message) }
-                }
+                },
+                onStopSpeaking = { tts?.stop() }
             )
         }
     }
@@ -116,7 +118,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 }
 
 @Composable
-private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed: () -> Unit, onSpeak: (String) -> Unit) {
+private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed: () -> Unit, onSpeak: (String) -> Unit, onStopSpeaking: () -> Unit) {
     val prefs = remember { context.getSharedPreferences("ultron_core", Context.MODE_PRIVATE) }
     val tasks = remember {
         mutableStateListOf<UltronTask>().apply {
@@ -248,6 +250,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                 item {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         RoboticCore(listening, coreSize = minOf(276.dp, availableWidth * 0.78f)) {
+                            onStopSpeaking()
                             UltronVoice.stop()
                             listening = true
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
