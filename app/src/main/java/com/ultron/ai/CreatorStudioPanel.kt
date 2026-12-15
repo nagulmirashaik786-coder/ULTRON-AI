@@ -36,7 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val StudioBackground = Color(0xFF111116)
-private val StudioRed = Color(0xFFFF2038)
+private val StudioRed = Color(0xFF2F80FF)
 private val StudioMuted = Color(0xFF9B9298)
 private val StudioWhite = Color(0xFFF5F3F4)
 
@@ -138,7 +138,7 @@ fun CreatorStudioPanel(context: Context) {
     }
     Column(
         Modifier.fillMaxWidth().background(StudioBackground, RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0xFF8D1425), RoundedCornerShape(18.dp)).padding(16.dp)
+            .border(1.dp, Color(0xFF174EA6), RoundedCornerShape(18.dp)).padding(16.dp)
     ) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Icon(Icons.Default.Movie, contentDescription = null, tint = StudioRed)
@@ -280,7 +280,7 @@ fun CreatorStudioPanel(context: Context) {
                 colors = SliderDefaults.colors(
                     thumbColor = StudioRed,
                     activeTrackColor = StudioRed,
-                    inactiveTrackColor = Color(0xFF49313A)
+                    inactiveTrackColor = Color(0xFF243B5B)
                 )
             )
             Spacer(Modifier.height(14.dp))
@@ -296,7 +296,7 @@ fun CreatorStudioPanel(context: Context) {
                     focusedTextColor = StudioWhite,
                     unfocusedTextColor = StudioWhite,
                     focusedBorderColor = StudioRed,
-                    unfocusedBorderColor = Color(0xFF49313A),
+                    unfocusedBorderColor = Color(0xFF243B5B),
                     cursorColor = StudioRed
                 )
             )
@@ -334,7 +334,7 @@ fun CreatorStudioPanel(context: Context) {
                     focusedTextColor = StudioWhite,
                     unfocusedTextColor = StudioWhite,
                     focusedBorderColor = StudioRed,
-                    unfocusedBorderColor = Color(0xFF49313A),
+                    unfocusedBorderColor = Color(0xFF243B5B),
                     cursorColor = StudioRed
                 )
             )
@@ -381,7 +381,7 @@ fun CreatorStudioPanel(context: Context) {
                         } else voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = if (voiceRecording) Color(0xFF8B1E2D) else StudioRed)
+                    colors = ButtonDefaults.buttonColors(containerColor = if (voiceRecording) Color(0xFF174EA6) else StudioRed)
                 ) { Text(if (voiceRecording) "STOP RECORDING" else "RECORD VOICE") }
                 OutlinedButton(
                     onClick = {
