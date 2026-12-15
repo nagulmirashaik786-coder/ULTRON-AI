@@ -66,6 +66,7 @@ fun CreatorStudioPanel(context: Context) {
     var musicMessage by remember { mutableStateOf("") }
     var originalAudioVolume by remember { mutableFloatStateOf(1f) }
     var musicVolume by remember { mutableFloatStateOf(0.35f) }
+    var voiceVolume by remember { mutableFloatStateOf(1f) }
     var voiceRecording by remember { mutableStateOf(false) }
     var voiceUri by remember { mutableStateOf<Uri?>(null) }
     var voiceMessage by remember { mutableStateOf("") }
@@ -411,6 +412,8 @@ fun CreatorStudioPanel(context: Context) {
                 ) { Text("DELETE VOICE-OVER", color = StudioRed) }
             }
             if (voiceMessage.isNotBlank()) Text(voiceMessage, color = StudioMuted, fontSize = 10.sp)
+            Text("VOICE-OVER VOLUME  •  ${(voiceVolume * 100).toInt()}%", color = StudioMuted, fontSize = 10.sp)
+            Slider(value = voiceVolume, onValueChange = { voiceVolume = it }, valueRange = 0f..1f, enabled = voiceUri != null && !voiceRecording, colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed))
             Text("BACKGROUND MUSIC MIX", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             OutlinedButton(
                 onClick = { musicPicker.launch(arrayOf("audio/*")) },
@@ -445,7 +448,7 @@ fun CreatorStudioPanel(context: Context) {
                             musicExporting = true
                             musicMessage = "Mixing original audio with background music…"
                             runCatching {
-                                UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs, originalAudioVolume, musicVolume, voiceUri)
+                                UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs, originalAudioVolume, musicVolume, voiceUri, voiceVolume)
                             }.onSuccess {
                                 musicMessage = "Mixed video saved to Movies/ULTRON."
                             }.onFailure { error ->
