@@ -28,7 +28,7 @@ Native Android personal AI assistant for OnePlus 9 / Android 14, with red-and-bl
 ## Implemented in the Android project
 - Red/black dashboard and navigation for CORE, AI, TASKS, MEMORY, STUDIO, DOWNLOADS, plus agent/security destinations.
 - Speech-recognition intent and Android Text-to-Speech foundation.
-- Optional ElevenLabs text-to-speech integration with encrypted API-key storage using Android Keystore; requires the user's own ElevenLabs key and may incur provider charges.
+- Optional ElevenLabs text-to-speech integration with encrypted API-key storage using Android Keystore; requires the user's own ElevenLabs key and may incur provider charges. STOP cancels in-flight audio requests, and configured voice IDs are validated before being inserted into the provider URL.
 - Hybrid AI/provider configuration foundation; provider credentials are not committed to source.
 - User-initiated direct HTTP/HTTPS media URL downloads through Android DownloadManager, plus share-to-ULTRON entry point. It does not extract protected social-media streams or bypass DRM/paywalls/platform restrictions.
 - Creator Studio: local video import, preview/playback, timeline seek, single-clip trim, multi-clip queue/reordering, MP4 export pipeline, caption preview, SRT export, single-caption and timed-SRT caption burn-in, background music mix, original/music volume controls, AAC voice-over recording/preview/delete, and voice-over/music/video mix pipeline.
@@ -37,10 +37,11 @@ Native Android personal AI assistant for OnePlus 9 / Android 14, with red-and-bl
 
 ## Latest verified CI (2026-12-15)
 - Branch: feature/hermes-integration-plan
-- Commit: 625176d60a376d17d28452a012ce739caaf31df7
-- Workflow run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49585639617
+- Commit: 0a6350462efd67c0c5e3c8bc52bb92418010b0cc
+- Workflow run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49590812946
 - Result: unit tests passed; debug APK build passed; test report and APK artifacts uploaded.
 - APK artifact name: ULTRON-debug-apk
+- Artifact ID: 16905590046 (18,933,265 bytes)
 - Artifact expires: 2027-01-14.
 - The APK has not yet been installed or tested on the owner's OnePlus 9. Media3 export behavior, microphone permission flow, and actual device playback remain unverified on hardware.
 
