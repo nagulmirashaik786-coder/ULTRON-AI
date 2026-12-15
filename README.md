@@ -15,7 +15,7 @@ ULTRON is a user-controlled native Android personal AI assistant and creator-wor
 ## Current Android implementation
 - Kotlin + Jetpack Compose Android application.
 - Speech-recognition hand-off and Android Text-to-Speech.
-- Optional ElevenLabs v3 speech generation; requires the owner's own API key and may incur usage charges.
+- Optional ElevenLabs v3 speech generation; requires the owner's own API key and may incur usage charges. STOP cancels an in-flight voice request, and voice IDs are validated before building the provider URL.
 - Hybrid AI/provider configuration foundation; online provider access requires user-supplied configuration.
 - Creator Studio includes local video import/preview, timeline seek, clip queue/reordering, trim/export pipelines, captions and timed SRT export, background music mixing, AAC voice-over recording/preview, and combined export pipeline.
 - Media downloader accepts user-entered or shared direct HTTP/HTTPS media links using Android DownloadManager.
@@ -37,9 +37,10 @@ GitHub Actions workflow: `.github/workflows/android.yml`
 
 The workflow runs unit tests and builds a debug APK, then uploads test reports and the APK artifact.
 
-Latest confirmed successful CI before the current URL-hardening change:
-- Commit: `625176d60a376d17d28452a012ce739caaf31df7`
-- Run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49585639617
+Latest confirmed successful CI:
+- Commit: `0a6350462efd67c0c5e3c8bc52bb92418010b0cc`
+- Run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49590812946
+- APK artifact: `ULTRON-debug-apk` (artifact ID `16905590046`, expires 2027-01-14)
 
 The latest changes are on `feature/hermes-integration-plan`. Check the Actions page for the result of the newest commit before installing an APK. Do not merge to `main` without owner approval.
 
