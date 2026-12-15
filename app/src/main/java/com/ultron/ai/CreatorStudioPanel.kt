@@ -41,6 +41,8 @@ private val StudioWhite = Color(0xFFF5F3F4)
 @Composable
 fun CreatorStudioPanel(context: Context) {
     var selectedVideo by remember { mutableStateOf<Uri?>(null) }
+    val clipQueue = remember { mutableStateListOf<Uri>() }
+    var clipQueueMessage by remember { mutableStateOf("") }
     var playing by remember { mutableStateOf(false) }
     var videoView by remember { mutableStateOf<VideoView?>(null) }
     var durationMs by remember { mutableIntStateOf(0) }
@@ -65,6 +67,15 @@ fun CreatorStudioPanel(context: Context) {
             }
             delay(250)
         }
+    }
+    val multiClipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val added = uris.filterNot { it in clipQueue }
+        clipQueue.addAll(added)
+        added.forEach { uri ->
+            try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            catch (_: SecurityException) { /* Provider may grant temporary access only. */ }
+        }
+        clipQueueMessage = if (added.isEmpty()) "No new clips added." else "${added.size} clip(s) added. Combined export is not enabled yet."
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         selectedVideo = uri
@@ -119,6 +130,25 @@ fun CreatorStudioPanel(context: Context) {
             Spacer(Modifier.width(7.dp))
             Text("SELECT RAW VIDEO", fontWeight = FontWeight.Bold, fontSize = 11.sp)
         }
+        Spacer(Modifier.height(12.dp))
+        Text("MULTI-CLIP QUEUE", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        OutlinedButton(onClick = { multiClipPicker.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth(), border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)) {
+            Text("ADD MULTIPLE CLIPS", color = StudioWhite)
+        }
+        if (clipQueue.isNotEmpty()) {
+            clipQueue.forEachIndexed { index, uri ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${index + 1}. ${uri.lastPathSegment ?: "Video clip"}", color = StudioMuted, fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                    TextButton(onClick = { if (index > 0) { val item = clipQueue.removeAt(index); clipQueue.add(index - 1, item) } }) { Text("↑", color = StudioWhite) }
+                    TextButton(onClick = { if (index < clipQueue.lastIndex) { val item = clipQueue.removeAt(index); clipQueue.add(index + 1, item) } }) { Text("↓", color = StudioWhite) }
+                    TextButton(onClick = { clipQueue.removeAt(index) }) { Text("×", color = StudioRed) }
+                }
+            }
+            TextButton(onClick = { clipQueue.clear(); clipQueueMessage = "Clip queue cleared." }) { Text("CLEAR QUEUE", color = StudioRed) }
+        } else {
+            Text("No clips queued yet.", color = StudioMuted, fontSize = 10.sp)
+        }
+        if (clipQueueMessage.isNotBlank()) Text(clipQueueMessage, color = StudioMuted, fontSize = 10.sp)
         Spacer(Modifier.height(12.dp))
         if (selectedVideo == null) {
             Text("NO VIDEO SELECTED", color = StudioMuted, fontSize = 10.sp, modifier = Modifier.padding(vertical = 24.dp))
@@ -362,7 +392,7 @@ fun CreatorStudioPanel(context: Context) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM, MP4 EXPORT, SRT SUBTITLES AND BACKGROUND MUSIC MIX WITH SEPARATE VOLUME CONTROLS. BURNED-IN CAPTIONS, MULTI-CLIP EDITING AND VOICE-OVER ARE NOT IMPLEMENTED YET.",
+            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM/EXPORT, SRT SUBTITLES, MUSIC MIX AND A REORDERABLE MULTI-CLIP QUEUE. COMBINED MULTI-CLIP EXPORT, BURNED-IN CAPTIONS AND VOICE-OVER ARE NOT IMPLEMENTED YET.",
             color = StudioMuted, fontSize = 9.sp
         )
     }
