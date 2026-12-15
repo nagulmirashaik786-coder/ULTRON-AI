@@ -55,6 +55,8 @@ fun CreatorStudioPanel(context: Context) {
     var exportMessage by remember { mutableStateOf("") }
     var captionText by remember { mutableStateOf("") }
     var subtitleMessage by remember { mutableStateOf("") }
+    var captionExporting by remember { mutableStateOf(false) }
+    var captionExportMessage by remember { mutableStateOf("") }
     var selectedMusic by remember { mutableStateOf<Uri?>(null) }
     var musicExporting by remember { mutableStateOf(false) }
     var musicMessage by remember { mutableStateOf("") }
@@ -77,7 +79,7 @@ fun CreatorStudioPanel(context: Context) {
             try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             catch (_: SecurityException) { /* Provider may grant temporary access only. */ }
         }
-        clipQueueMessage = if (added.isEmpty()) "No new clips added." else "${added.size} clip(s) added. Combined export is not enabled yet."
+        clipQueueMessage = if (added.isEmpty()) "No new clips added." else "${added.size} clip(s) added to the export queue."
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         selectedVideo = uri
@@ -296,6 +298,34 @@ fun CreatorStudioPanel(context: Context) {
             if (subtitleMessage.isNotBlank()) {
                 Text(subtitleMessage, color = StudioMuted, fontSize = 10.sp)
             }
+            Button(
+                onClick = {
+                    val source = selectedVideo
+                    if (source != null && !captionExporting && trimEndMs > trimStartMs) {
+                        scope.launch {
+                            captionExporting = true
+                            captionExportMessage = "Rendering caption into every video frame…"
+                            runCatching {
+                                UltronCaptionBurner.export(context, source, captionText, trimStartMs, trimEndMs)
+                            }.onSuccess {
+                                captionExportMessage = "Captioned MP4 saved to Movies/ULTRON."
+                            }.onFailure { error ->
+                                captionExportMessage = error.message ?: "Caption rendering failed. Try another video."
+                            }
+                            captionExporting = false
+                        }
+                    }
+                },
+                enabled = captionText.isNotBlank() && durationMs > 1000 &&
+                    trimEndMs > trimStartMs && !captionExporting && !exporting && !musicExporting,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
+            ) {
+                Text(if (captionExporting) "RENDERING CAPTIONS…" else "EXPORT VIDEO WITH BURNED-IN CAPTION", fontWeight = FontWeight.Bold)
+            }
+            if (captionExportMessage.isNotBlank()) {
+                Text(captionExportMessage, color = StudioMuted, fontSize = 10.sp)
+            }
             Spacer(Modifier.height(14.dp))
             Text("BACKGROUND MUSIC MIX", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             OutlinedButton(
@@ -419,7 +449,7 @@ fun CreatorStudioPanel(context: Context) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM/EXPORT, ORDERED MULTI-CLIP MP4 EXPORT, SRT SUBTITLES AND MUSIC MIX. BURNED-IN CAPTIONS AND VOICE-OVER ARE NOT IMPLEMENTED YET.",
+            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM/EXPORT, ORDERED MULTI-CLIP MP4 EXPORT, SRT SUBTITLES AND MUSIC MIX. BURNED-IN SINGLE-CAPTION EXPORT IS AVAILABLE. VOICE-OVER IS NOT IMPLEMENTED YET.",
             color = StudioMuted, fontSize = 9.sp
         )
     }
