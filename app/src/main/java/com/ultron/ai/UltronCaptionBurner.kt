@@ -71,7 +71,7 @@ object UltronCaptionBurner {
             .build()
         val editedItem = EditedMediaItem.Builder(clippedMedia).setEffects(effects).build()
         val composition = Composition.Builder(
-            androidx.media3.transformer.EditedMediaItemSequence.Builder(editedItem).build()
+            androidx.media3.transformer.EditedMediaItemSequence.Builder(listOf(editedItem)).build()
         ).build()
         val output = File(context.cacheDir, "ultron_caption_${System.currentTimeMillis()}.mp4")
         try {
