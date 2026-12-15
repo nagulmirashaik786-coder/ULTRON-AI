@@ -38,10 +38,12 @@ object UltronMusicMixer {
         startMs: Int,
         endMs: Int,
         originalAudioVolume: Float,
-        musicVolume: Float
+        musicVolume: Float,
+        voiceUri: Uri? = null
     ): Uri = withContext(Dispatchers.IO) {
         require(startMs >= 0 && endMs > startMs) { "Choose a valid trim range." }
         require(hasAudio(context, musicUri)) { "The selected music file has no readable audio track." }
+        if (voiceUri != null) require(hasAudio(context, voiceUri)) { "The recorded voice-over has no readable audio track." }
 
         val output = File(context.cacheDir, "ultron_mix_${System.currentTimeMillis()}.mp4")
         if (output.exists()) output.delete()
@@ -63,7 +65,13 @@ object UltronMusicMixer {
         val musicSequence = EditedMediaItemSequence.Builder(listOf(musicItem))
             .setIsLooping(true)
             .build()
-        val composition = Composition.Builder(videoSequence, musicSequence).build()
+        val composition = if (voiceUri == null) {
+            Composition.Builder(videoSequence, musicSequence).build()
+        } else {
+            val voiceItem = EditedMediaItem.Builder(MediaItem.fromUri(voiceUri)).build()
+            val voiceSequence = EditedMediaItemSequence.Builder(listOf(voiceItem)).build()
+            Composition.Builder(videoSequence, musicSequence, voiceSequence).build()
+        }
 
         try {
             withContext(Dispatchers.Main.immediate) {
