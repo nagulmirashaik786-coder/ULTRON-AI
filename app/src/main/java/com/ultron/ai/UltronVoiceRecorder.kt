@@ -78,6 +78,16 @@ class UltronVoiceRecorder(context: Context) {
         file?.delete()
     }
 
+    fun delete(uri: Uri): Boolean {
+        val path = uri.path ?: return false
+        val file = File(path)
+        val cache = appContext.cacheDir.canonicalFile
+        val candidate = file.canonicalFile
+        if (candidate.parentFile != cache) return false
+        if (isRecording() && outputFile?.canonicalFile == candidate) return false
+        return !candidate.exists() || candidate.delete()
+    }
+
     @Synchronized
     fun isRecording(): Boolean = recorder != null
 }
