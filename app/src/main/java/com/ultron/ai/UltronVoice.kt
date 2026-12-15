@@ -24,18 +24,24 @@ object UltronVoice {
 
     private val playerLock = Any()
     private var activePlayer: MediaPlayer? = null
+    private var activeConnection: HttpURLConnection? = null
+    private var activeRequestThread: Thread? = null
     private var speechGeneration = 0
 
-    /** Stop current playback and invalidate any voice request still downloading. */
+    /** Stop playback and cancel any request that is still downloading audio. */
     fun stop() {
-        val old = synchronized(playerLock) {
+        val stopped = synchronized(playerLock) {
             speechGeneration += 1
-            val current = activePlayer
+            val current = Triple(activePlayer, activeConnection, activeRequestThread)
             activePlayer = null
+            activeConnection = null
+            activeRequestThread = null
             current
         }
-        try { old?.stop() } catch (_: Exception) {}
-        try { old?.release() } catch (_: Exception) {}
+        try { stopped.first?.stop() } catch (_: Exception) {}
+        try { stopped.first?.release() } catch (_: Exception) {}
+        try { stopped.second?.disconnect() } catch (_: Exception) {}
+        try { stopped.third?.interrupt() } catch (_: Exception) {}
     }
 
     fun saveConfig(context: Context, apiKey: String, voiceId: String) {
@@ -68,6 +74,11 @@ object UltronVoice {
 
     fun speak(context: Context, text: String, onError: (String) -> Unit = {}) {
         stop()
+        val cleanText = text.trim().take(3000)
+        if (cleanText.isBlank()) {
+            main.post { onError("There is no text to speak.") }
+            return
+        }
         val generation = synchronized(playerLock) { speechGeneration }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val voiceId = prefs.getString("voice_id", OFFICIAL_VOICE_ID).orEmpty()
@@ -76,11 +87,23 @@ object UltronVoice {
             main.post { onError(if (key.isBlank()) "ElevenLabs key missing. Open AI Settings and save your ElevenLabs API key." else "ULTRON voice ID is empty.") }
             return
         }
-        Thread {
+
+        val worker = Thread({
             var audioFile: File? = null
             try {
                 val connection = URL("https://api.elevenlabs.io/v1/text-to-speech/$voiceId")
                     .openConnection() as HttpURLConnection
+                val isCurrent = synchronized(playerLock) {
+                    if (generation == speechGeneration) {
+                        activeConnection = connection
+                        true
+                    } else false
+                }
+                if (!isCurrent) {
+                    connection.disconnect()
+                    return@Thread
+                }
+
                 try {
                     connection.requestMethod = "POST"
                     connection.connectTimeout = 15000
@@ -90,7 +113,7 @@ object UltronVoice {
                     connection.setRequestProperty("Content-Type", "application/json")
                     connection.setRequestProperty("Accept", "audio/mpeg")
                     val body = JSONObject()
-                        .put("text", text.take(3000))
+                        .put("text", cleanText)
                         .put("model_id", "eleven_v3")
                         .put("voice_settings", JSONObject()
                             .put("stability", 0.48)
@@ -98,6 +121,7 @@ object UltronVoice {
                             .put("style", 0.30)
                             .put("use_speaker_boost", true))
                     connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    if (Thread.currentThread().isInterrupted) return@Thread
                     val code = connection.responseCode
                     if (code !in 200..299) {
                         val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
@@ -107,7 +131,13 @@ object UltronVoice {
                     connection.inputStream.use { input ->
                         audioFile!!.outputStream().use { input.copyTo(it) }
                     }
-                } finally { connection.disconnect() }
+                } finally {
+                    connection.disconnect()
+                    synchronized(playerLock) {
+                        if (activeConnection === connection) activeConnection = null
+                    }
+                }
+
                 val file = audioFile!!
                 main.post {
                     if (synchronized(playerLock) { generation != speechGeneration }) {
@@ -148,10 +178,29 @@ object UltronVoice {
                 }
             } catch (e: Exception) {
                 audioFile?.delete()
-                val message = e.message ?: "Unknown ElevenLabs error"
-                main.post { onError("ElevenLabs voice request failed: ${message.take(220)}") }
+                val stillCurrent = synchronized(playerLock) { generation == speechGeneration }
+                if (stillCurrent) {
+                    val message = e.message ?: "Unknown ElevenLabs error"
+                    main.post {
+                        if (synchronized(playerLock) { generation == speechGeneration }) {
+                            onError("ElevenLabs voice request failed: ${message.take(220)}")
+                        }
+                    }
+                }
+            } finally {
+                synchronized(playerLock) {
+                    if (activeRequestThread === Thread.currentThread()) activeRequestThread = null
+                }
             }
-        }.start()
+        }, "ULTRON-Voice-Request")
+
+        val shouldStart = synchronized(playerLock) {
+            if (generation == speechGeneration) {
+                activeRequestThread = worker
+                true
+            } else false
+        }
+        if (shouldStart) worker.start()
     }
 
     private fun secretKey(): SecretKey {
