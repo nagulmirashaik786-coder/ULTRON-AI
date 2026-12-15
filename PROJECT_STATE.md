@@ -1,54 +1,72 @@
 # ULTRON — Persistent Project State
 
-This file is the source of truth for continuing ULTRON after a chat refresh or a new development session.
+This document records verified repository state. Update it after material engineering changes.
 
 ## Product goal
-Build ULTRON as a native Android personal AI assistant for the owner's OnePlus 9 (Android 14), with a red-and-black interface, voice interaction, AI assistance, and creator tools.
+Native Android personal AI assistant for OnePlus 9 / Android 14, with red-and-black UI, English/Telugu/Hindi voice interaction, creator tools, and user-controlled automation.
 
 ## Owner requirements
-- Native Android APK; do not replace with a website or PWA.
-- Manage 5–10 YouTube channels after the owner connects and authorizes them.
-- Support English, Telugu, and Hindi.
-- Prefer a male voice.
-- Include voice input and spoken responses; explore a wake phrase such as "Hey ULTRON" where Android permissions, foreground-service rules, battery use, and device support allow it.
-- Help plan and create Shorts/Reels and long-form video drafts.
-- Require explicit owner approval before publishing or uploading content.
-- Improve the project incrementally: build, test, inspect errors, fix them, and add features.
-- Keep costs at zero where practical; explain any unavoidable paid API/service requirement before depending on it.
+- Native Android APK; no website/PWA replacement.
+- Support multiple YouTube channels after owner-authorized account connection.
+- English, Telugu, and Hindi; preferred male voice.
+- Voice input and spoken replies; wake phrase only where Android foreground-service, battery, permission, and device constraints allow.
+- Shorts/Reels and long-form video draft workflows.
+- Explicit owner approval before publishing or uploading.
+- Free-first architecture; explain unavoidable paid services before depending on them.
+- Routine implementation decisions may be made independently; account linking, paid services, publishing, destructive actions, and sensitive permissions remain approval-gated.
 
-## Current implementation
-- Basic Android app module using Kotlin and Jetpack Compose.
-- Red/black dashboard.
-- Android speech-recognition intent for voice input.
-- Android Text-to-Speech reply.
-- Placeholder cards for AI assistant, YouTube channels, video studio, and approval queue.
-- GitHub Actions workflow intended to build a debug APK.
-
-## Repository
+## Repository and build
 - Repository: https://github.com/nagulmirashaik786-coder/ULTRON-AI
-- Default branch: main
+- Active development branch: feature/hermes-integration-plan
+- Default branch: main (do not merge or push to main without owner approval).
 - Application ID: com.ultron.ai
+- Kotlin + Jetpack Compose; compile/target SDK 35; min SDK 26; Java 17.
+- Media3 Transformer/effect/common 1.8.1.
+- GitHub Actions workflow: .github/workflows/android.yml
+- Workflow runs unit tests and assembleDebug, then uploads test reports and debug APK. This is cloud CI, not physical-device testing.
 
-## Current status / next actions
-1. Check the latest GitHub Actions run and fix any build failures.
-2. Add Gradle wrapper files so builds are reproducible without relying on a globally installed Gradle version.
-3. Test APK installation and voice interaction on the OnePlus 9.
-4. Implement real AI-provider integration with secure key handling; never commit API keys or tokens.
-5. Implement Google OAuth and YouTube Data API integration only after owner authorization.
-6. Add video generation/editing pipeline and a review screen; keep publishing approval mandatory.
-7. Add multilingual voice selection and investigate an opt-in, battery-aware wake-word foreground service.
-8. Maintain this file whenever major features, decisions, or build status change.
+## Implemented in the Android project
+- Red/black dashboard and navigation for CORE, AI, TASKS, MEMORY, STUDIO, DOWNLOADS, plus agent/security destinations.
+- Speech-recognition intent and Android Text-to-Speech foundation.
+- Optional ElevenLabs text-to-speech integration with encrypted API-key storage using Android Keystore; requires the user's own ElevenLabs key and may incur provider charges.
+- Hybrid AI/provider configuration foundation; provider credentials are not committed to source.
+- User-initiated direct HTTP/HTTPS media URL downloads through Android DownloadManager, plus share-to-ULTRON entry point. It does not extract protected social-media streams or bypass DRM/paywalls/platform restrictions.
+- Creator Studio: local video import, preview/playback, timeline seek, single-clip trim, multi-clip queue/reordering, MP4 export pipeline, caption preview, SRT export, single-caption and timed-SRT caption burn-in, background music mix, original/music volume controls, AAC voice-over recording/preview/delete, and voice-over/music/video mix pipeline.
+- Local specialist mission planner. This creates a proposed work plan; it is not a set of independently running cloud agents.
+- Security-lab scope validation for a single hostname/IPv4 address and written authorization confirmation. This is a scope gate only; it does not run scans or exploits.
 
-## Engineering principles
-- Do not claim a feature works until it has been built and tested.
-- Do not store passwords, API keys, OAuth tokens, or private credentials in source code or public commits.
-- Use official APIs and user-authorized access. Do not bypass Android permission prompts, account security, platform protections, or other people's privacy.
-- No arbitrary product feature caps: design for extensibility and let the owner configure supported channel counts and workflows. Real limits imposed by device hardware, Android, APIs, quotas, costs, and law must be explained honestly.
-- Preserve user control, especially for account connections, uploads, and publishing.
+## Latest verified CI (2026-12-15)
+- Branch: feature/hermes-integration-plan
+- Commit: 625176d60a376d17d28452a012ce739caaf31df7
+- Workflow run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49585639617
+- Result: unit tests passed; debug APK build passed; test report and APK artifacts uploaded.
+- APK artifact name: ULTRON-debug-apk
+- Artifact expires: 2027-01-14.
+- The APK has not yet been installed or tested on the owner's OnePlus 9. Media3 export behavior, microphone permission flow, and actual device playback remain unverified on hardware.
 
-## Latest implementation update — 2026-12-14
-- Cloud workflow `ULTRON Cloud Build and Self-Check` is enabled for feature-branch pushes, pull requests to main, and manual dispatch. It runs unit tests and a debug APK build, uploads test reports and APK artifacts, and creates a GitHub issue when the build job fails. Failure reporting is not automatic source-code repair.
-- Latest confirmed successful cloud run before the Creator Studio changes: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49341032834
-- Creator Studio navigation now opens a real screen instead of returning to CORE.
-- `CreatorStudioPanel.kt` adds Android document-picker import of a user-selected local video and an on-device VideoView preview. This is an initial import/preview milestone only; trimming, multi-clip editing, captions, music, voice-over, and export are not yet implemented.
-- The new Creator Studio commits must pass a fresh cloud build before being considered verified. Physical OnePlus 9 testing remains outstanding.
+## Important limitations / not yet complete
+- No verified always-on wake-word service. Android background execution and battery restrictions must be addressed before claiming this.
+- Voice-over currently mixes from the start of the export; timeline offset/synchronization UI is not implemented.
+- Advanced timeline editing (per-clip trim, transitions, multi-track positioning) remains incomplete.
+- Media3 rendering/mixing needs real-device validation.
+- YouTube/Instagram account integrations and multi-channel management are not complete; no OAuth or publishing should be claimed.
+- No fully autonomous multi-agent cloud execution; current orchestrator is a local planner.
+- Security module is an authorized-scope validation screen only, not a professional penetration-testing suite.
+- No iOS build exists; Android is the current target.
+- Hermes is an optional external runtime concept, not embedded or guaranteed to run persistently on Android. Hybrid/local fallback must remain functional when Hermes is unavailable.
+
+## Next engineering priorities
+1. Add voice-over timeline offset/synchronization with tests and verify Media3 support before integrating.
+2. Improve editor track controls and per-clip operations.
+3. Add robust lifecycle/cancellation/error handling to voice generation and media export.
+4. Validate all flows on OnePlus 9 Android 14; distinguish CI from device verification.
+5. Implement authorized YouTube OAuth/API features only after owner approval.
+6. Improve agent execution architecture without representing a planner as live agents.
+7. Expand safe security-learning labs with explicit scope, allowlists, rate limits, cancellation, and audit history; never enable unauthorized attacks.
+
+## Engineering and safety principles
+- Never claim a feature works until built and tested; clearly label CI-only vs device-tested.
+- Never commit API keys, passwords, OAuth tokens, or private credentials.
+- Use official APIs and user-authorized access. Do not bypass Android permissions, account security, platform protections, DRM, or another person's privacy.
+- Publishing, account linking, paid services, destructive changes, and sensitive actions require owner approval.
+- Preserve a working fallback if optional cloud/runtime services are missing, offline, timed out, or killed.
