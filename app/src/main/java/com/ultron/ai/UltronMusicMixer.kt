@@ -39,7 +39,8 @@ object UltronMusicMixer {
         endMs: Int,
         originalAudioVolume: Float,
         musicVolume: Float,
-        voiceUri: Uri? = null
+        voiceUri: Uri? = null,
+        voiceVolume: Float = 1f
     ): Uri = withContext(Dispatchers.IO) {
         require(startMs >= 0 && endMs > startMs) { "Choose a valid trim range." }
         require(hasAudio(context, musicUri)) { "The selected music file has no readable audio track." }
@@ -68,7 +69,9 @@ object UltronMusicMixer {
         val composition = if (voiceUri == null) {
             Composition.Builder(videoSequence, musicSequence).build()
         } else {
-            val voiceItem = EditedMediaItem.Builder(MediaItem.fromUri(voiceUri)).build()
+            val voiceItem = EditedMediaItem.Builder(MediaItem.fromUri(voiceUri))
+                .setEffects(volumeEffects(voiceVolume))
+                .build()
             val voiceSequence = EditedMediaItemSequence.Builder(listOf(voiceItem)).build()
             Composition.Builder(videoSequence, musicSequence, voiceSequence).build()
         }
