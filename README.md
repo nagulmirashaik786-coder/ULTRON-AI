@@ -1,58 +1,52 @@
 # ULTRON AI — Personal Command Intelligence
 
-ULTRON is a user-controlled Android personal AI assistant project.
+ULTRON is a user-controlled native Android personal AI assistant and creator-workflow project.
 
-## Visual identity
-- Distinctive dark robotic interface: near-black surfaces, blood-red energy core, precision HUD markings, restrained cool-metal accents.
-- Mobile-first command centre with voice access, system activity, creator studio, channel control and settings.
-- Avoid generic dashboard templates; the interface should feel like a unique robotic command system.
+## Product direction
+- Dark red/black robotic command interface.
+- English, Telugu, and Hindi interaction foundation.
+- Voice input, Android text-to-speech, and optional ElevenLabs speech.
+- Hybrid local/online AI foundation with encrypted provider-key storage.
+- Creator Studio for local video editing and export.
+- User-initiated direct media downloads.
+- Local specialist mission planning and an authorized-security scope gate.
+- Explicit owner approval before publishing, account linking, paid actions, or other consequential external operations.
 
-## Product mission
-Build a capable assistant that helps its owner plan and execute useful work, coordinate multiple tasks, create content, and explore legitimate income opportunities. The owner remains in control of accounts, money, publishing and consequential actions.
+## Current Android implementation
+- Kotlin + Jetpack Compose Android application.
+- Speech-recognition hand-off and Android Text-to-Speech.
+- Optional ElevenLabs v3 speech generation; requires the owner's own API key and may incur usage charges.
+- Hybrid AI/provider configuration foundation; online provider access requires user-supplied configuration.
+- Creator Studio includes local video import/preview, timeline seek, clip queue/reordering, trim/export pipelines, captions and timed SRT export, background music mixing, AAC voice-over recording/preview, and combined export pipeline.
+- Media downloader accepts user-entered or shared direct HTTP/HTTPS media links using Android DownloadManager.
+- Agent screen currently creates a local specialist work plan; it does not start autonomous independent cloud agents.
+- Security screen validates one explicitly authorized hostname/IPv4 scope; it does not perform scans, exploitation, or penetration tests.
 
-## Continuous improvement loop
-1. Detect failures and capture useful diagnostics.
-2. Identify root causes rather than retrying blindly.
-3. Propose a fix and make a focused change.
-4. Run build/tests and verify the result.
-5. Record the lesson and add a regression test where practical.
-6. Review recurring failures and improve reliability.
+## Important limitations
+- Protected Instagram/YouTube pages are not extracted; no DRM, paywall, login, or platform-protection bypass.
+- No always-on wake-word service is verified yet.
+- Voice-over export currently starts at the beginning; timeline offset controls are not implemented.
+- Advanced multi-track editing, transitions, and per-clip trim controls remain future work.
+- YouTube/Instagram OAuth, channel management, and publishing integrations are not complete.
+- Hermes is an optional external runtime concept, not an embedded always-on Android service.
+- No iOS build exists.
+- Media3 rendering, microphone flows, and playback have not yet been verified on a physical OnePlus 9. Cloud CI success is not device testing.
+
+## Build and verification
+GitHub Actions workflow: `.github/workflows/android.yml`
+
+The workflow runs unit tests and builds a debug APK, then uploads test reports and the APK artifact.
+
+Latest confirmed successful CI before the current URL-hardening change:
+- Commit: `625176d60a376d17d28452a012ce739caaf31df7`
+- Run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49585639617
+
+The latest changes are on `feature/hermes-integration-plan`. Check the Actions page for the result of the newest commit before installing an APK. Do not merge to `main` without owner approval.
 
 ## Engineering principles
-- Modular architecture; separate UI, orchestration, memory, tools and integrations.
-- Use bounded concurrency, queues, cancellation, retries with backoff and clear task status rather than claiming unlimited parallelism.
-- Keep secrets out of source code; use secure storage and least-privilege permissions.
-- Use explicit user approval before publishing content, spending money, or taking consequential external actions.
-- Treat connected services' API quotas, Android background limits, device resources and network availability as real constraints.
-- Never claim a feature, self-learning capability or build is complete until implemented and tested.
-
-## Current prototype
-- Native Android app using Kotlin and Jetpack Compose.
-- Red robotic command interface and core interaction.
-- Basic Android speech recognition hand-off and text-to-speech response.
-- Voice input language can be selected as English (India), Telugu (India), or Hindi (India); online AI replies follow the selected language unless the user requests another language. ElevenLabs voice output depends on the configured voice's multilingual support.
-- Creator/channel modules are UI placeholders, not yet connected to YouTube or Instagram.
-- Hybrid brain foundation: local help/time/date/remember/recall commands plus an optional OpenAI-compatible HTTPS chat provider. Provider API keys are encrypted at rest with Android Keystore AES-GCM.
-- The online provider is not configured by default; the owner must supply a provider endpoint, model and API key. Provider pricing, quotas and model availability are controlled by that provider.
-- Chat context is currently per request; cross-session conversational history, autonomous model training and self-modifying code are not implemented.
-- User-approved memory notes are stored locally on the device, can be recalled or individually forgotten, and are included as context in online AI requests when relevant. They do not fine-tune or train the model.
-- Chat history is persisted locally and the most recent turns are sent as conversation context to the online provider.
-
-## Next milestones
-1. Refine the unique robotic interface and verify APK build.
-2. Add local task history and persistent user-approved memory.
-3. Add a reliable task queue and multi-task status centre.
-4. Expand the hybrid brain with conversation history, tests and safe tool orchestration.
-5. Add creator workflows and platform OAuth integrations.
-6. Add income-support workflows with user approval and transparent results.
-
-## Build
-The GitHub Actions workflow builds a debug APK. A successful build is not proof that every planned feature is implemented.
-
-
-## Natural voice engine
-- Optional ElevenLabs text-to-speech integration for natural, expressive speech.
-- Configure an ElevenLabs API key and voice ID in AI Settings; the key is encrypted at rest with Android Keystore AES-GCM.
-- Speech uses the Eleven v3 model. If settings are absent or the network/API fails, ULTRON falls back to Android's built-in speech engine.
-- Select an original voice available to your account; this does not clone or impersonate a film actor.
-- ElevenLabs usage is metered and plan-dependent. Check your account quota and terms before regular use.
+- Never claim a feature works until built and tested; label CI-only and device-tested status separately.
+- Keep API keys, passwords, and OAuth tokens out of source control.
+- Use official APIs and user-authorized access.
+- Preserve local fallback when optional cloud services are missing, offline, timed out, or stopped.
+- Use cancellation, bounded retries, clear status, and regression tests.
+- Require owner approval for account linking, paid services, publishing, destructive changes, and sensitive actions.
