@@ -405,7 +405,7 @@ fun CreatorStudioPanel(context: Context) {
             if (voiceUri != null && !voiceRecording) {
                 OutlinedButton(
                     onClick = {
-                        runCatching { voicePreviewPlayer?.release(); voicePreviewPlayer = null; voiceUri = null; voiceMessage = "Voice-over recording removed." }
+                        runCatching { voicePreviewPlayer?.release(); voicePreviewPlayer = null; voiceUri?.let { voiceRecorder.delete(it) }; voiceUri = null; voiceMessage = "Voice-over recording removed." }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
