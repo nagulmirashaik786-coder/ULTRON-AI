@@ -15,7 +15,7 @@ ULTRON is a user-controlled native Android personal AI assistant and creator-wor
 ## Current Android implementation
 - Kotlin + Jetpack Compose Android application.
 - Speech-recognition hand-off and Android Text-to-Speech.
-- Optional ElevenLabs v3 speech generation; requires the owner's own API key and may incur usage charges. STOP cancels an in-flight voice request, and voice IDs are validated before building the provider URL.
+- Optional ElevenLabs v3 speech generation; requires the owner's own API key and may incur usage charges. STOP cancels an in-flight voice request, and voice IDs are validated before building the provider URL. If online voice generation fails, Android Text-to-Speech provides a local fallback using the selected voice language where supported; speech is queued while Android TTS initializes.
 - Hybrid AI/provider configuration foundation; online provider access requires user-supplied configuration.
 - Creator Studio includes local video import/preview, timeline seek, clip queue/reordering, trim/export pipelines, captions and timed SRT export, background music mixing, AAC voice-over recording/preview, and combined export pipeline.
 - Media downloader accepts user-entered or shared direct HTTP/HTTPS media links using Android DownloadManager.
@@ -39,11 +39,13 @@ The workflow runs unit tests and builds a debug APK, then uploads test reports a
 
 Latest confirmed successful CI:
 - Android beta: `1.1` (version code `2`)
-- Commit: `96d42e3f272821259e564b1d9b6b2b812cd7b491`
-- Run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49591597678
-- APK artifact: `ULTRON-debug-apk` (artifact ID `16905855476`, expires 2027-01-14)
+- Latest commit: `f4c161e9c348efe2ab80bcd1238dfad289b2c648`
+- Latest run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49594140323
+- Latest run result: unit tests passed, debug APK build passed, test reports uploaded, and APK artifact uploaded.
+- Latest APK artifact: `ULTRON-debug-apk` (artifact ID `16905333937`, 18,934,275 bytes; artifact is not expired at the time of verification).
+- Previous v1.1 build artifact: `ULTRON-debug-apk` (artifact ID `16905855476`).
 
-The latest changes are on `feature/hermes-integration-plan`. Check the Actions page for the result of the newest commit before installing an APK. Do not merge to `main` without owner approval.
+All latest changes are on `feature/hermes-integration-plan`. CI success does not replace physical-device testing. Install and test on the target OnePlus 9 before treating device behavior as verified. Do not merge to `main` without owner approval.
 
 ## Engineering principles
 - Never claim a feature works until built and tested; label CI-only and device-tested status separately.
