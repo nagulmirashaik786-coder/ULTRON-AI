@@ -57,6 +57,7 @@ fun CreatorStudioPanel(context: Context) {
     var subtitleMessage by remember { mutableStateOf("") }
     var captionExporting by remember { mutableStateOf(false) }
     var captionExportMessage by remember { mutableStateOf("") }
+    var timedSrt by remember { mutableStateOf("1\n00:00:00,000 --> 00:00:02,500\nYour first caption\n\n2\n00:00:02,500 --> 00:00:05,000\nYour next caption") }
     var selectedMusic by remember { mutableStateOf<Uri?>(null) }
     var musicExporting by remember { mutableStateOf(false) }
     var musicMessage by remember { mutableStateOf("") }
@@ -298,17 +299,34 @@ fun CreatorStudioPanel(context: Context) {
             if (subtitleMessage.isNotBlank()) {
                 Text(subtitleMessage, color = StudioMuted, fontSize = 10.sp)
             }
+            Text("TIMED CAPTIONS (SRT)", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Edit timestamps and caption lines. Times start at the beginning of the trimmed export.", color = StudioMuted, fontSize = 10.sp)
+            OutlinedTextField(
+                value = timedSrt,
+                onValueChange = { timedSrt = it.take(12000) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 5,
+                maxLines = 9,
+                placeholder = { Text("00:00:00,000 --> 00:00:02,000\nYour caption") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = StudioWhite,
+                    unfocusedTextColor = StudioWhite,
+                    focusedBorderColor = StudioRed,
+                    unfocusedBorderColor = Color(0xFF49313A),
+                    cursorColor = StudioRed
+                )
+            )
             Button(
                 onClick = {
                     val source = selectedVideo
                     if (source != null && !captionExporting && trimEndMs > trimStartMs) {
                         scope.launch {
                             captionExporting = true
-                            captionExportMessage = "Rendering caption into every video frame…"
+                            captionExportMessage = "Rendering timestamped captions into video…"
                             runCatching {
-                                UltronCaptionBurner.export(context, source, captionText, trimStartMs, trimEndMs)
+                                UltronCaptionBurner.export(context, source, timedSrt, trimStartMs, trimEndMs)
                             }.onSuccess {
-                                captionExportMessage = "Captioned MP4 saved to Movies/ULTRON."
+                                captionExportMessage = "Timed-caption MP4 saved to Movies/ULTRON."
                             }.onFailure { error ->
                                 captionExportMessage = error.message ?: "Caption rendering failed. Try another video."
                             }
@@ -316,12 +334,12 @@ fun CreatorStudioPanel(context: Context) {
                         }
                     }
                 },
-                enabled = captionText.isNotBlank() && durationMs > 1000 &&
+                enabled = timedSrt.isNotBlank() && durationMs > 1000 &&
                     trimEndMs > trimStartMs && !captionExporting && !exporting && !musicExporting,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
             ) {
-                Text(if (captionExporting) "RENDERING CAPTIONS…" else "EXPORT VIDEO WITH BURNED-IN CAPTION", fontWeight = FontWeight.Bold)
+                Text(if (captionExporting) "RENDERING CAPTIONS…" else "EXPORT VIDEO WITH TIMED CAPTIONS", fontWeight = FontWeight.Bold)
             }
             if (captionExportMessage.isNotBlank()) {
                 Text(captionExportMessage, color = StudioMuted, fontSize = 10.sp)
@@ -449,7 +467,7 @@ fun CreatorStudioPanel(context: Context) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM/EXPORT, ORDERED MULTI-CLIP MP4 EXPORT, SRT SUBTITLES AND MUSIC MIX. BURNED-IN SINGLE-CAPTION EXPORT IS AVAILABLE. VOICE-OVER IS NOT IMPLEMENTED YET.",
+            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM/EXPORT, ORDERED MULTI-CLIP MP4 EXPORT, SRT SUBTITLES AND MUSIC MIX. TIMED SRT CAPTIONS CAN BE BURNED INTO VIDEO. VOICE-OVER IS NOT IMPLEMENTED YET.",
             color = StudioMuted, fontSize = 9.sp
         )
     }
