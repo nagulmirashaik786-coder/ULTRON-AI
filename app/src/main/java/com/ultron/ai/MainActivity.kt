@@ -57,6 +57,7 @@ data class UltronTask(val id: Long, val title: String, val done: Boolean = false
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var pendingFallbackText: String? = null
     private var sharedMediaUrl by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -95,15 +96,23 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             val preferred = Locale.forLanguageTag(tag)
             val available = tts?.isLanguageAvailable(preferred) ?: TextToSpeech.LANG_NOT_SUPPORTED
             tts?.language = if (available >= TextToSpeech.LANG_AVAILABLE) preferred else Locale("en", "IN")
+            pendingFallbackText?.let { queued ->
+                pendingFallbackText = null
+                speakWithAndroidFallback(queued, "Android's built-in voice is not available.")
+            }
         }
     }
 
     private fun speakWithAndroidFallback(text: String, onlineError: String) {
+        if (!ttsReady) {
+            pendingFallbackText = text
+            return
+        }
         val tag = getSharedPreferences("ultron_core", Context.MODE_PRIVATE)
             .getString("voice_language", "en-IN") ?: "en-IN"
         val preferred = Locale.forLanguageTag(tag)
         val available = tts?.isLanguageAvailable(preferred) ?: TextToSpeech.LANG_NOT_SUPPORTED
-        if (ttsReady && available >= TextToSpeech.LANG_AVAILABLE) {
+        if (available >= TextToSpeech.LANG_AVAILABLE) {
             tts?.language = preferred
             val result = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ultron_fallback")
             if (result != null && result != TextToSpeech.ERROR) {
