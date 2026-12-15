@@ -57,4 +57,25 @@ class MediaUrlRulesTest {
             MediaUrlRules.validate("  ")
         }
     }
+
+    @Test
+    fun rejectsOutOfRangeNetworkPort() {
+        assertThrows(IllegalArgumentException::class.java) {
+            MediaUrlRules.validate("https://cdn.example.com:70000/video.mp4")
+        }
+    }
+
+    @Test
+    fun rejectsZeroNetworkPort() {
+        assertThrows(IllegalArgumentException::class.java) {
+            MediaUrlRules.validate("https://cdn.example.com:0/video.mp4")
+        }
+    }
+
+    @Test
+    fun rejectsOversizedUrl() {
+        assertThrows(IllegalArgumentException::class.java) {
+            MediaUrlRules.validate("https://cdn.example.com/" + "a".repeat(8200))
+        }
+    }
 }
