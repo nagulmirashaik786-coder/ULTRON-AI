@@ -1,5 +1,6 @@
 package com.ultron.ai
 
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -112,12 +113,15 @@ object UltronCaptionBurner {
     }
 
     private fun saveToMovies(context: Context, source: File): Uri {
-        val filename = "ULTRON_TIMED_CAPTIONS_${System.currentTimeMillis()}.mp4"
+        check(source.isFile && source.length() > 0L) {
+            "The caption renderer did not produce a valid MP4 file."
+        }
+        val filename = "IGRIS_CAPTIONS_${System.currentTimeMillis()}.mp4"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, filename)
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ULTRON")
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/IGRIS")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val resolver = context.contentResolver
@@ -126,18 +130,51 @@ object UltronCaptionBurner {
             try {
                 resolver.openOutputStream(uri)?.use { output ->
                     FileInputStream(source).use { input -> input.copyTo(output) }
+                    output.flush()
                 } ?: error("Could not write captioned video.")
-                resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+                verifyStoredBytes(resolver, uri, source.length())
+                check(resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null) > 0) {
+                    "Could not publish the captioned video to Movies."
+                }
                 return uri
             } catch (error: Throwable) {
                 resolver.delete(uri, null, null)
                 throw error
             }
         }
-        val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "ULTRON")
+        val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "IGRIS")
         if (!directory.exists() && !directory.mkdirs()) error("Could not create export folder.")
         val target = File(directory, filename)
-        FileInputStream(source).use { input -> target.outputStream().use { input.copyTo(it) } }
-        return Uri.fromFile(target)
+        try {
+            FileInputStream(source).use { input ->
+                target.outputStream().use { output ->
+                    input.copyTo(output)
+                    output.flush()
+                }
+            }
+            check(target.isFile && target.length() == source.length()) {
+                "The captioned video could not be saved completely."
+            }
+            return Uri.fromFile(target)
+        } catch (error: Throwable) {
+            target.delete()
+            throw error
+        }
+    }
+
+    private fun verifyStoredBytes(resolver: ContentResolver, uri: Uri, expectedBytes: Long) {
+        val actualBytes = resolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArray(8 * 1024)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+            }
+            total
+        } ?: error("Could not verify the captioned video in Movies.")
+        check(actualBytes == expectedBytes) {
+            "The captioned video was not saved completely."
+        }
     }
 }
