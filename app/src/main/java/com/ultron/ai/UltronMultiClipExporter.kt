@@ -104,7 +104,9 @@ object UltronMultiClipExporter {
                     FileInputStream(source).use { input -> input.copyTo(output) }
                 } ?: error("Could not write the combined IGRIS video.")
                 val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
-                resolver.update(uri, ready, null, null)
+                check(resolver.update(uri, ready, null, null) > 0) {
+                    "Could not publish the combined IGRIS video to Movies."
+                }
                 uri
             } catch (error: Throwable) {
                 resolver.delete(uri, null, null)
