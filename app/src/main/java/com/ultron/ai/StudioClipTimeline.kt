@@ -3,7 +3,7 @@ package com.ultron.ai
 /** Pure timeline rules for a user-ordered multi-clip edit queue. */
 data class StudioClipEntry(val id: String, val durationMs: Long)
 data class StudioClipTrim(val id: String, val startMs: Long, val endMs: Long)
-data class StudioClipSelection(val uri: android.net.Uri, val startMs: Long, val endMs: Long)
+data class StudioClipSelection(val uri: android.net.Uri, val startMs: Long, val endMs: Long, val sourceDurationMs: Long)
 
 object StudioClipTimeline {
     fun validate(entries: List<StudioClipEntry>): Long {
