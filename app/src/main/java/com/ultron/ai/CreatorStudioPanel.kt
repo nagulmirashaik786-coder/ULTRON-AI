@@ -375,6 +375,7 @@ fun CreatorStudioPanel(context: Context) {
             OutlinedTextField(
                 value = captionText,
                 onValueChange = { captionText = it.take(500) },
+                enabled = !exportInProgress,
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("Type your video caption…") },
                 minLines = 2,
@@ -401,7 +402,7 @@ fun CreatorStudioPanel(context: Context) {
                         )
                     }
                 },
-                enabled = captionText.isNotBlank() && trimEndMs > trimStartMs,
+                enabled = captionText.isNotBlank() && trimEndMs > trimStartMs && !exportInProgress,
                 modifier = Modifier.fillMaxWidth(),
                 border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
             ) { Text("EXPORT SRT SUBTITLE", color = StudioWhite, fontWeight = FontWeight.Bold) }
@@ -413,6 +414,7 @@ fun CreatorStudioPanel(context: Context) {
             OutlinedTextField(
                 value = timedSrt,
                 onValueChange = { timedSrt = it.take(12000) },
+                enabled = !exportInProgress,
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 5,
                 maxLines = 9,
