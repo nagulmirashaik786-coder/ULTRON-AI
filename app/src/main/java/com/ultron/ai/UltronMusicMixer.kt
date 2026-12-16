@@ -9,6 +9,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
@@ -40,11 +41,17 @@ object UltronMusicMixer {
         originalAudioVolume: Float,
         musicVolume: Float,
         voiceUri: Uri? = null,
-        voiceVolume: Float = 1f
+        voiceVolume: Float = 1f,
+        voiceOffsetMs: Int = 0
     ): Uri = withContext(Dispatchers.IO) {
         require(startMs >= 0 && endMs > startMs) { "Choose a valid trim range." }
         require(hasAudio(context, musicUri)) { "The selected music file has no readable audio track." }
-        if (voiceUri != null) require(hasAudio(context, voiceUri)) { "The recorded voice-over has no readable audio track." }
+        if (voiceUri != null) {
+            require(hasAudio(context, voiceUri)) { "The recorded voice-over has no readable audio track." }
+            require(voiceOffsetMs in 0 until (endMs - startMs)) {
+                "Move the voice-over start before the end of the trimmed video."
+            }
+        }
 
         val output = File(context.cacheDir, "ultron_mix_${System.currentTimeMillis()}.mp4")
         if (output.exists()) output.delete()
@@ -69,10 +76,25 @@ object UltronMusicMixer {
         val composition = if (voiceUri == null) {
             Composition.Builder(videoSequence, musicSequence).build()
         } else {
-            val voiceItem = EditedMediaItem.Builder(MediaItem.fromUri(voiceUri))
-                .setEffects(volumeEffects(voiceVolume))
+            val exportDurationMs = endMs - startMs
+            val availableVoiceMs = exportDurationMs - voiceOffsetMs
+            val sourceVoiceDurationMs = durationMs(context, voiceUri)
+            require(sourceVoiceDurationMs > 0) { "Could not read the voice-over duration." }
+            val voiceClipDurationMs = minOf(sourceVoiceDurationMs, availableVoiceMs.toLong())
+            require(voiceClipDurationMs > 0) { "The voice-over starts after the trimmed video ends." }
+            val voiceClipping = MediaItem.ClippingConfiguration.Builder()
+                .setEndPositionMs(voiceClipDurationMs)
                 .build()
-            val voiceSequence = EditedMediaItemSequence.Builder(listOf(voiceItem)).build()
+            val voiceItem = EditedMediaItem.Builder(
+                MediaItem.Builder().setUri(voiceUri).setClippingConfiguration(voiceClipping).build()
+            ).setEffects(volumeEffects(voiceVolume)).build()
+            val voiceSequenceBuilder = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+            if (voiceOffsetMs > 0) {
+                // Media3 expects the gap duration in microseconds.
+                voiceSequenceBuilder.addGap(voiceOffsetMs.toLong() * 1_000L)
+                voiceSequenceBuilder.experimentalSetForceAudioTrack(true)
+            }
+            val voiceSequence = voiceSequenceBuilder.addItem(voiceItem).build()
             Composition.Builder(videoSequence, musicSequence, voiceSequence).build()
         }
 
@@ -121,6 +143,18 @@ object UltronMusicMixer {
             processor.putChannelMixingMatrix(matrix)
         }
         return Effects(listOf(processor), emptyList())
+    }
+
+    private fun durationMs(context: Context, uri: Uri): Long {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, uri)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        } catch (_: Exception) {
+            0L
+        } finally {
+            retriever.release()
+        }
     }
 
     private fun hasAudio(context: Context, uri: Uri): Boolean {

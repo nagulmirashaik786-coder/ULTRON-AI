@@ -67,6 +67,7 @@ fun CreatorStudioPanel(context: Context) {
     var originalAudioVolume by remember { mutableFloatStateOf(1f) }
     var musicVolume by remember { mutableFloatStateOf(0.35f) }
     var voiceVolume by remember { mutableFloatStateOf(1f) }
+    var voiceOffsetMs by remember { mutableIntStateOf(0) }
     var voiceRecording by remember { mutableStateOf(false) }
     var voiceUri by remember { mutableStateOf<Uri?>(null) }
     var voiceMessage by remember { mutableStateOf("") }
@@ -405,7 +406,7 @@ fun CreatorStudioPanel(context: Context) {
             if (voiceUri != null && !voiceRecording) {
                 OutlinedButton(
                     onClick = {
-                        runCatching { voicePreviewPlayer?.release(); voicePreviewPlayer = null; voiceUri?.let { voiceRecorder.delete(it) }; voiceUri = null; voiceMessage = "Voice-over recording removed." }
+                        runCatching { voicePreviewPlayer?.release(); voicePreviewPlayer = null; voiceUri?.let { voiceRecorder.delete(it) }; voiceUri = null; voiceOffsetMs = 0; voiceMessage = "Voice-over recording removed." }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
@@ -414,6 +415,15 @@ fun CreatorStudioPanel(context: Context) {
             if (voiceMessage.isNotBlank()) Text(voiceMessage, color = StudioMuted, fontSize = 10.sp)
             Text("VOICE-OVER VOLUME  •  ${(voiceVolume * 100).toInt()}%", color = StudioMuted, fontSize = 10.sp)
             Slider(value = voiceVolume, onValueChange = { voiceVolume = it }, valueRange = 0f..1f, enabled = voiceUri != null && !voiceRecording, colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed))
+            Text("VOICE START POSITION  •  ${formatStudioTime(voiceOffsetMs)}", color = StudioMuted, fontSize = 10.sp)
+            Text("Choose when narration begins in the trimmed video. The position is measured from the start of the exported clip.", color = StudioMuted, fontSize = 9.sp)
+            Slider(
+                value = voiceOffsetMs.toFloat().coerceIn(0f, (trimEndMs - trimStartMs).coerceAtLeast(0).toFloat()),
+                onValueChange = { voiceOffsetMs = it.toInt() },
+                valueRange = 0f..(trimEndMs - trimStartMs).coerceAtLeast(1).toFloat(),
+                enabled = voiceUri != null && !voiceRecording && trimEndMs > trimStartMs,
+                colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed)
+            )
             Text("BACKGROUND MUSIC MIX", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             OutlinedButton(
                 onClick = { musicPicker.launch(arrayOf("audio/*")) },
@@ -448,7 +458,7 @@ fun CreatorStudioPanel(context: Context) {
                             musicExporting = true
                             musicMessage = "Mixing original audio with background music…"
                             runCatching {
-                                UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs, originalAudioVolume, musicVolume, voiceUri, voiceVolume)
+                                UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs, originalAudioVolume, musicVolume, voiceUri, voiceVolume, voiceOffsetMs)
                             }.onSuccess {
                                 musicMessage = "Mixed video saved to Movies/IGRIS."
                             }.onFailure { error ->
