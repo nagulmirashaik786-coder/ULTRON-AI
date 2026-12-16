@@ -10,8 +10,8 @@ if ! command -v hermes >/dev/null 2>&1; then
 fi
 
 echo "Checking Hermes runtime..."
-HERMES_VERSION="$(hermes --version 2>&1 | grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n 1 || true)"
-if [ -z "$HERMES_VERSION" ] || [ "$(printf '%s\\n' 0.22.5 "$HERMES_VERSION" | sort -V | head -n 1)" != "0.22.5" ]; then
+HERMES_VERSION="$(hermes --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true)"
+if [ -z "$HERMES_VERSION" ] || [ "$(printf '%s\n' 0.22.5 "$HERMES_VERSION" | sort -V | head -n 1)" != "0.22.5" ]; then
   echo "This 12-agent setup requires Hermes 0.22.5 or newer."
   exit 1
 fi
