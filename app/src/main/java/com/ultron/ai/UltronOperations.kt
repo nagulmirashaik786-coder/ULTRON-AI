@@ -124,7 +124,8 @@ fun UltronAgentPanel(context: Context) {
                 Thread {
                     try {
                         val id = HermesAgentClient.submitRun(context, mission)
-                        mainHandler.post { runId = id; status = "HERMES RUN STARTED • ${id.take(18)}"; polling.set(true) }
+                        polling.set(true)
+                        mainHandler.post { runId = id; status = "HERMES RUN STARTED • ${id.take(18)}" }
                         var terminal = false
                         val started = System.currentTimeMillis()
                         while (!terminal && System.currentTimeMillis() - started < 20 * 60 * 1000L && polling.get()) {
@@ -154,19 +155,19 @@ fun UltronAgentPanel(context: Context) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { refreshRun() }, enabled = runId.isNotBlank() && !busy, modifier = Modifier.weight(1f)) { Text("REFRESH STATUS") }
             OutlinedButton(onClick = {
-                if (runId.isNotBlank() && !busy) {
+                if (runId.isNotBlank()) {
+                    polling.set(false)
                     busy = true
                     Thread {
                         try {
                             HermesAgentClient.stopRun(context, runId)
-                            polling.set(false)
                             mainHandler.post { status = "CANCELLATION REQUEST SENT"; busy = false }
                         } catch (e: Exception) {
                             mainHandler.post { status = "CANCEL FAILED • ${e.message ?: "unknown error"}"; busy = false }
                         }
                     }.start()
                 }
-            }, enabled = runId.isNotBlank() && !busy, modifier = Modifier.weight(1f)) { Text("STOP RUN") }
+            }, enabled = runId.isNotBlank(), modifier = Modifier.weight(1f)) { Text("STOP RUN") }
         }
         Text(status, color = if (status.startsWith("CONNECTED")) Color(0xFF5FE0A0) else OpsMuted, fontSize = 9.sp)
         if (runId.isNotBlank()) Text("LAST RUN ID: $runId", color = OpsMuted, fontSize = 8.sp)
