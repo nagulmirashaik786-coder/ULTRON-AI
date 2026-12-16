@@ -217,7 +217,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                     onSpeak("Removed $count completed tasks.")
                 }
                 null -> {
-                    heard = "ULTRON IS THINKING"
+                    heard = "IGIRIS IS THINKING"
                     val history = HybridBrain.savedHistory(context)
                     HybridBrain.ask(context, phrase, history) { answer, mode ->
                         HybridBrain.saveVoiceExchange(context, phrase, answer, mode)
