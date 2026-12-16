@@ -63,6 +63,7 @@ fun CreatorStudioPanel(context: Context) {
     var captionText by remember { mutableStateOf("") }
     var subtitleMessage by remember { mutableStateOf("") }
     var captionExporting by remember { mutableStateOf(false) }
+    val exportInProgress = exporting || musicExporting || multiClipExporting || captionExporting
     var captionExportMessage by remember { mutableStateOf("") }
     var timedSrt by remember { mutableStateOf("1\n00:00:00,000 --> 00:00:02,500\nYour first caption\n\n2\n00:00:02,500 --> 00:00:05,000\nYour next caption") }
     var selectedMusic by remember { mutableStateOf<Uri?>(null) }
@@ -179,7 +180,7 @@ fun CreatorStudioPanel(context: Context) {
         Text("Import raw footage and preview it locally on this phone.", color = StudioMuted, fontSize = 10.sp)
         Spacer(Modifier.height(12.dp))
         Button(
-            onClick = { picker.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth(),
+            onClick = { picker.launch(arrayOf("video/*")) }, enabled = !exportInProgress, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = StudioRed),
             shape = RoundedCornerShape(10.dp)
         ) {
@@ -189,7 +190,7 @@ fun CreatorStudioPanel(context: Context) {
         }
         Spacer(Modifier.height(12.dp))
         Text("MULTI-CLIP QUEUE", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        OutlinedButton(onClick = { multiClipPicker.launch(arrayOf("video/*")) }, enabled = !multiClipExporting, modifier = Modifier.fillMaxWidth(), border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)) {
+        OutlinedButton(onClick = { multiClipPicker.launch(arrayOf("video/*")) }, enabled = !exportInProgress, modifier = Modifier.fillMaxWidth(), border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)) {
             Text("ADD MULTIPLE CLIPS", color = StudioWhite)
         }
         if (clipQueue.isNotEmpty()) {
@@ -274,7 +275,7 @@ fun CreatorStudioPanel(context: Context) {
             enabled = clipQueue.isNotEmpty() && clipQueue.all { uri ->
                 val duration = clipDurations[uri] ?: 0L
                 duration > 0L && runCatching { StudioClipTimeline.validateTrim(duration, clipTrimStarts[uri] ?: 0L, clipTrimEnds[uri] ?: duration) }.isSuccess
-            } && !multiClipExporting && !musicExporting && !exporting,
+            } && !exportInProgress,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
         ) {
@@ -439,7 +440,7 @@ fun CreatorStudioPanel(context: Context) {
                     }
                 },
                 enabled = timedSrt.isNotBlank() && durationMs > 1000 &&
-                    trimEndMs > trimStartMs && !captionExporting && !exporting && !musicExporting,
+                    trimEndMs > trimStartMs && !exportInProgress && !voiceRecording,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
             ) {
@@ -463,7 +464,7 @@ fun CreatorStudioPanel(context: Context) {
                         } else voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     },
                     modifier = Modifier.weight(1f),
-                    enabled = !musicExporting,
+                    enabled = !exportInProgress,
                     colors = ButtonDefaults.buttonColors(containerColor = if (voiceRecording) Color(0xFF174EA6) else StudioRed)
                 ) { Text(if (voiceRecording) "STOP RECORDING" else "RECORD VOICE") }
                 OutlinedButton(
@@ -481,7 +482,7 @@ fun CreatorStudioPanel(context: Context) {
                             }.onFailure { voiceMessage = it.message ?: "Preview failed." }
                         }
                     },
-                    enabled = voiceUri != null && !voiceRecording && !musicExporting,
+                    enabled = voiceUri != null && !voiceRecording && !exportInProgress,
                     border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
                 ) { Text("PREVIEW", color = StudioWhite) }
             }
@@ -508,12 +509,13 @@ fun CreatorStudioPanel(context: Context) {
                     )
                 },
                 valueRange = 0f..(trimEndMs - trimStartMs - 1).coerceAtLeast(1).toFloat(),
-                enabled = voiceUri != null && !voiceRecording && !musicExporting && trimEndMs > trimStartMs,
+                enabled = voiceUri != null && !voiceRecording && !exportInProgress && trimEndMs > trimStartMs,
                 colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed)
             )
             Text("BACKGROUND MUSIC MIX", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             OutlinedButton(
                 onClick = { musicPicker.launch(arrayOf("audio/*")) },
+                enabled = !exportInProgress,
                 modifier = Modifier.fillMaxWidth(),
                 border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
             ) {
@@ -527,6 +529,7 @@ fun CreatorStudioPanel(context: Context) {
                 value = originalAudioVolume,
                 onValueChange = { originalAudioVolume = it.coerceIn(0f, 1f) },
                 valueRange = 0f..1f,
+                enabled = !exportInProgress,
                 colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed)
             )
             Text("BACKGROUND MUSIC  •  ${(musicVolume * 100).toInt()}%", color = StudioMuted, fontSize = 10.sp)
@@ -534,6 +537,7 @@ fun CreatorStudioPanel(context: Context) {
                 value = musicVolume,
                 onValueChange = { musicVolume = it.coerceIn(0f, 1f) },
                 valueRange = 0f..1f,
+                enabled = !exportInProgress,
                 colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed)
             )
             Button(
@@ -581,7 +585,7 @@ fun CreatorStudioPanel(context: Context) {
                 value = trimStartMs.toFloat().coerceIn(0f, durationMs.toFloat()),
                 onValueChange = { trimStartMs = it.toInt().coerceAtMost((trimEndMs - 500).coerceAtLeast(0)) },
                 valueRange = 0f..durationMs.coerceAtLeast(1).toFloat(),
-                enabled = durationMs > 1000,
+                enabled = durationMs > 1000 && !exportInProgress,
                 colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed)
             )
             Text("END  •  ${formatStudioTime(trimEndMs)}", color = StudioMuted, fontSize = 10.sp)
@@ -609,7 +613,7 @@ fun CreatorStudioPanel(context: Context) {
                         }
                     }
                 },
-                enabled = durationMs > 1000 && trimEndMs > trimStartMs && !exporting && !musicExporting && !multiClipExporting,
+                enabled = durationMs > 1000 && trimEndMs > trimStartMs && !exportInProgress,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
             ) {
