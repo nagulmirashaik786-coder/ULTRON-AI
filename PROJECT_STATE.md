@@ -48,7 +48,8 @@ This file records verified implementation state and separates source presence, c
 - No autonomous cloud multi-agent execution; current agent feature is a local planner.
 - Security module is not a professional penetration-testing suite.
 - No iOS build exists.
-- Hermes is not embedded or connected. The current official Termux guide still marks the Android package broken/unreliable and documents canary-only packaging; ACP stdio JSON-RPC is the documented integration candidate, but Android process lifecycle and ACP operation must pass on the OnePlus 9 before a Kotlin adapter is built.
+- Hermes is not embedded. A dedicated Android Hermes Gateway API client now supports live health/capability checks, run submission with idempotency, run-status polling, cancellation and Android Keystore-encrypted API-key storage. It defaults to localhost:8642; remote servers require HTTPS. This source change still needs CI and physical-device validation.
+- `scripts/setup_igris_hermes_agents.sh` provisions 12 Hermes specialist profiles, enables the official advanced-delegation plugin, configures profile-based routing and starts the gateway. The script has not been run on the user's phone. The current official Termux guide still marks the Android package unreliable, so actual runtime connection remains blocked until a supported package works on-device.
 - No physical OnePlus 9 tests yet: Media3 rendering, audio synchronization, microphone permission flow and lifecycle behavior remain unverified.
 
 ## Next engineering priorities
@@ -59,7 +60,7 @@ This file records verified implementation state and separates source presence, c
 5. Implement official YouTube APIs only after owner approval and supported OAuth/account setup.
 6. Advance agent execution only with bounded concurrency, cancellation, tool permissions, audit history and truthful runtime status.
 7. Expand safe security-learning labs with explicit scope, allowlists, rate limits, cancellation and audit history.
-8. Validate the official Hermes Termux package, process lifecycle and documented ACP stdio request/response/cancellation on-device; only then implement the Kotlin adapter.
+8. Pass CI for the Hermes API client; install a supported official Hermes Termux package, run the 12-profile setup script, and verify gateway health, delegated runs, status and cancellation on the OnePlus 9.
 
 ## Engineering and safety principles
 - Never claim a feature works until built and tested; label CI-only vs device-tested.
