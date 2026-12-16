@@ -557,7 +557,7 @@ fun CreatorStudioPanel(context: Context) {
                     }
                 },
                 enabled = (selectedMusic != null || voiceUri != null) && durationMs > 1000 &&
-                    trimEndMs > trimStartMs && !voiceRecording && !musicExporting && !exporting,
+                    trimEndMs > trimStartMs && !voiceRecording && !musicExporting && !exporting && !multiClipExporting,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
             ) {
@@ -609,7 +609,7 @@ fun CreatorStudioPanel(context: Context) {
                         }
                     }
                 },
-                enabled = durationMs > 1000 && trimEndMs > trimStartMs && !exporting,
+                enabled = durationMs > 1000 && trimEndMs > trimStartMs && !exporting && !musicExporting && !multiClipExporting,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
             ) {
