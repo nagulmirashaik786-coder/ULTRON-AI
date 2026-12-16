@@ -209,6 +209,28 @@ fun CreatorStudioPanel(context: Context) {
                     Text("Reading clip duration…", color = StudioMuted, fontSize = 9.sp)
                 }
             }
+            val timelineSelections = clipQueue.mapNotNull { uri ->
+                val duration = clipDurations[uri] ?: 0L
+                val start = clipTrimStarts[uri] ?: 0L
+                val end = clipTrimEnds[uri] ?: duration
+                if (duration > 0L && runCatching { StudioClipTimeline.validateTrim(duration, start, end) }.isSuccess)
+                    StudioClipSelection(uri, start, end) else null
+            }
+            if (timelineSelections.size == clipQueue.size && timelineSelections.isNotEmpty()) {
+                val totalDuration = StudioClipTimeline.trimmedDuration(timelineSelections)
+                val starts = StudioClipTimeline.trimmedStartTimes(timelineSelections)
+                Text(
+                    "EDIT TIMELINE  •  ${timelineSelections.size} CLIPS  •  TOTAL ${formatStudioTime(totalDuration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())}",
+                    color = StudioRed, fontSize = 10.sp, fontWeight = FontWeight.Bold
+                )
+                timelineSelections.forEachIndexed { timelineIndex, clip ->
+                    val segmentEnd = starts[timelineIndex] + (clip.endMs - clip.startMs)
+                    Text(
+                        "${timelineIndex + 1}. ${formatStudioTime(starts[timelineIndex].coerceAtMost(Int.MAX_VALUE.toLong()).toInt())} – ${formatStudioTime(segmentEnd.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())}",
+                        color = StudioMuted, fontSize = 9.sp
+                    )
+                }
+            }
             TextButton(onClick = { clipQueue.clear(); clipDurations.clear(); clipTrimStarts.clear(); clipTrimEnds.clear(); clipQueueMessage = "Clip queue cleared." }) { Text("CLEAR QUEUE", color = StudioRed) }
         } else {
             Text("No clips queued yet.", color = StudioMuted, fontSize = 10.sp)
