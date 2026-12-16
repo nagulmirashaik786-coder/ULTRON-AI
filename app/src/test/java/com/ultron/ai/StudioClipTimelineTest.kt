@@ -11,6 +11,14 @@ class StudioClipTimelineTest {
         assertEquals(listOf(0L, 1200L, 3700L), StudioClipTimeline.startTimes(clips))
     }
 
+    @Test fun validatesIndividualClipTrimRanges() {
+        assertEquals(700L, StudioClipTimeline.validateTrim(2000L, 300L, 1000L))
+        assertThrows(IllegalArgumentException::class.java) { StudioClipTimeline.validateTrim(0L, 0L, 100L) }
+        assertThrows(IllegalArgumentException::class.java) { StudioClipTimeline.validateTrim(2000L, -1L, 1000L) }
+        assertThrows(IllegalArgumentException::class.java) { StudioClipTimeline.validateTrim(2000L, 1500L, 1000L) }
+        assertThrows(IllegalArgumentException::class.java) { StudioClipTimeline.validateTrim(2000L, 0L, 2500L) }
+    }
+
     @Test fun rejectsEmptyDuplicateAndInvalidClips() {
         assertThrows(IllegalArgumentException::class.java) { StudioClipTimeline.validate(emptyList()) }
         assertThrows(IllegalArgumentException::class.java) {
