@@ -458,7 +458,7 @@ fun CreatorStudioPanel(context: Context) {
                             musicExporting = true
                             musicMessage = "Mixing original audio with background music…"
                             runCatching {
-                                UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs, originalAudioVolume, musicVolume, voiceUri, voiceVolume, voiceOffsetMs)
+                                UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs, originalAudioVolume, musicVolume, voiceUri, voiceVolume, VoiceOverTimelineRules.clampOffsetMs(voiceOffsetMs, (trimEndMs - trimStartMs - 1).coerceAtLeast(0)))
                             }.onSuccess {
                                 musicMessage = "Mixed video saved to Movies/IGRIS."
                             }.onFailure { error ->
