@@ -29,7 +29,11 @@ import kotlin.coroutines.resumeWithException
 object UltronMultiClipExporter {
     suspend fun export(context: Context, clips: List<StudioClipSelection>): Uri = withContext(Dispatchers.IO) {
         require(clips.isNotEmpty()) { "Add at least one video clip." }
-        require(clips.map { it.uri }.distinct().size == clips.size) { "A clip cannot appear twice in the export queue." }
+        // Validate every trim and the aggregate duration before creating a Transformer.
+        // This prevents invalid UI state or arithmetic overflow from reaching Media3.
+        StudioClipTimeline.trimmedDuration(
+            clips.map { StudioClipTrim(it.uri.toString(), it.startMs, it.endMs) }
+        )
 
         val output = File(context.cacheDir, "igris_sequence_${System.currentTimeMillis()}.mp4")
         if (output.exists()) output.delete()
