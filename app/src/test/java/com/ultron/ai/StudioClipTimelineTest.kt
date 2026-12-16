@@ -21,16 +21,16 @@ class StudioClipTimelineTest {
 
     @Test fun calculatesTimelinePositionsAfterIndividualTrims() {
         val clips = listOf(
-            StudioClipSelection(android.net.Uri.parse("file:///a.mp4"), 100L, 900L),
-            StudioClipSelection(android.net.Uri.parse("file:///b.mp4"), 500L, 1500L),
-            StudioClipSelection(android.net.Uri.parse("file:///c.mp4"), 0L, 300L)
+            StudioClipTrim("a", 100L, 900L),
+            StudioClipTrim("b", 500L, 1500L),
+            StudioClipTrim("c", 0L, 300L)
         )
         assertEquals(2100L, StudioClipTimeline.trimmedDuration(clips))
         assertEquals(listOf(0L, 800L, 1800L), StudioClipTimeline.trimmedStartTimes(clips))
     }
 
     @Test fun rejectsDuplicateClipsInTrimmedTimeline() {
-        val clip = StudioClipSelection(android.net.Uri.parse("file:///same.mp4"), 0L, 1000L)
+        val clip = StudioClipTrim("same", 0L, 1000L)
         assertThrows(IllegalArgumentException::class.java) {
             StudioClipTimeline.trimmedDuration(listOf(clip, clip))
         }
