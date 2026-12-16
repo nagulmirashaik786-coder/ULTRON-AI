@@ -26,4 +26,29 @@ class VoiceOverTimelineRulesTest {
             VoiceOverTimelineRules.availableVoiceDurationMs(10_000, 10_000, 1_000)
         }
     }
+
+    @Test fun rejectsNegativeVoiceOffset() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VoiceOverTimelineRules.gapDurationUs(-1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VoiceOverTimelineRules.availableVoiceDurationMs(10_000, -1, 1_000)
+        }
+    }
+
+    @Test fun rejectsZeroOrNegativeExportAndVoiceDurations() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VoiceOverTimelineRules.availableVoiceDurationMs(0, 0, 1_000)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VoiceOverTimelineRules.availableVoiceDurationMs(10_000, 0, 0)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VoiceOverTimelineRules.availableVoiceDurationMs(10_000, 0, -1)
+        }
+    }
+
+    @Test fun supportsVoiceThatExactlyFillsRemainingTimeline() {
+        assertEquals(8_000L, VoiceOverTimelineRules.availableVoiceDurationMs(10_000, 2_000, 8_000))
+    }
 }
