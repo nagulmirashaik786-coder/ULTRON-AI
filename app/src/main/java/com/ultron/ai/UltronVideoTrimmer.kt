@@ -20,7 +20,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 
-/** Creates a trimmed MP4 from a local video URI and saves it to Movies/ULTRON. */
+/** Creates a trimmed MP4 from a local video URI and saves it to Movies/IGRIS. */
 object UltronVideoTrimmer {
     suspend fun trimAndExport(context: Context, source: Uri, startMs: Int, endMs: Int): Result<Uri?> =
         withContext(Dispatchers.IO) {
@@ -77,12 +77,12 @@ object UltronVideoTrimmer {
                     require(wroteSamples > 0) { "No media samples found in this trim range." }
                     activeMuxer.stop()
                     muxer = null
-                    val displayName = "ULTRON_${System.currentTimeMillis()}.mp4"
+                    val displayName = "IGRIS_${System.currentTimeMillis()}.mp4"
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         val values = ContentValues().apply {
                             put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
                             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                            put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ULTRON")
+                            put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/IGRIS")
                             put(MediaStore.Video.Media.IS_PENDING, 1)
                         }
                         val resolver = context.contentResolver
@@ -101,7 +101,7 @@ object UltronVideoTrimmer {
                             throw error
                         }
                     } else {
-                        val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "ULTRON")
+                        val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "IGRIS")
                         if (!directory.exists() && !directory.mkdirs()) error("Could not create the export folder.")
                         val output = File(directory, displayName)
                         FileInputStream(temp).use { input -> FileOutputStream(output).use { input.copyTo(it) } }
