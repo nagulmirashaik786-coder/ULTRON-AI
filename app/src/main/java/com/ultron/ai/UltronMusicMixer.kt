@@ -77,7 +77,7 @@ object UltronMusicMixer {
             Composition.Builder(videoSequence, musicSequence).build()
         } else {
             val exportDurationMs = endMs - startMs
-            val availableVoiceMs = exportDurationMs - voiceOffsetMs
+            val availableVoiceMs = VoiceOverTimelineRules.availableVoiceDurationMs(exportDurationMs, voiceOffsetMs, Long.MAX_VALUE)
             val sourceVoiceDurationMs = durationMs(context, voiceUri)
             require(sourceVoiceDurationMs > 0) { "Could not read the voice-over duration." }
             val voiceClipDurationMs = minOf(sourceVoiceDurationMs, availableVoiceMs.toLong())
@@ -91,7 +91,7 @@ object UltronMusicMixer {
             val voiceSequenceBuilder = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
             if (voiceOffsetMs > 0) {
                 // Media3 expects the gap duration in microseconds.
-                voiceSequenceBuilder.addGap(voiceOffsetMs.toLong() * 1_000L)
+                voiceSequenceBuilder.addGap(VoiceOverTimelineRules.gapDurationUs(voiceOffsetMs))
                 voiceSequenceBuilder.experimentalSetForceAudioTrack(true)
             }
             val voiceSequence = voiceSequenceBuilder.addItem(voiceItem).build()
