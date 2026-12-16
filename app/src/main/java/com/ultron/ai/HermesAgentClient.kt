@@ -1,8 +1,6 @@
 package com.ultron.ai
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -17,13 +15,19 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 data class HermesConnectionConfig(val baseUrl: String, val hasKey: Boolean)
-data class HermesRunSnapshot(val runId: String, val status: String, val output: String, val error: String)
+data class HermesPendingApproval(val requestId: String, val executionGeneration: Int, val summary: String)
+data class HermesRunSnapshot(
+    val runId: String,
+    val status: String,
+    val output: String,
+    val error: String,
+    val pendingApproval: HermesPendingApproval?
+)
 
 object HermesAgentClient {
     private const val PREFS = "igris_hermes"
     private const val KEY_ALIAS = "igris_hermes_api_key_v1"
     private const val DEFAULT_URL = "http://localhost:8642"
-    private val mainHandler = Handler(Looper.getMainLooper())
 
     fun config(context: Context): HermesConnectionConfig {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -101,11 +105,28 @@ object HermesAgentClient {
         val key = readSecret(context)
         require(key.isNotBlank()) { "Save the Hermes API key first." }
         val json = request(cfg.baseUrl, "/v1/runs/${encodePath(runId)}", "GET", key, null)
+        val controls = json.optJSONArray("pending_controls")
+        val approval = controls?.let { array ->
+            if (array.length() == 0) null else {
+                val item = array.optJSONObject(0)
+                val requestId = item?.optString("prompt_id").orEmpty()
+                    .ifBlank { item?.optString("request_id").orEmpty() }
+                val generation = item?.optInt("execution_generation", -1) ?: -1
+                if (requestId.isBlank() || generation < 0) null else HermesPendingApproval(
+                    requestId,
+                    generation,
+                    item.optString("description").ifBlank {
+                        item.optString("command").ifBlank { item.optString("tool").ifBlank { "Hermes is waiting for your approval." } }
+                    }
+                )
+            }
+        }
         return HermesRunSnapshot(
             runId = json.optString("run_id", runId),
             status = json.optString("status", "unknown"),
             output = json.optString("output", ""),
-            error = json.optString("error", "")
+            error = json.optString("error", ""),
+            pendingApproval = approval
         )
     }
 
@@ -115,6 +136,18 @@ object HermesAgentClient {
         val key = readSecret(context)
         require(key.isNotBlank()) { "Save the Hermes API key first." }
         request(cfg.baseUrl, "/v1/runs/${encodePath(runId)}/stop", "POST", key, JSONObject())
+    }
+
+    fun resolveApproval(context: Context, runId: String, approval: HermesPendingApproval, allow: Boolean) {
+        require(runId.isNotBlank()) { "No Hermes run is selected." }
+        val cfg = config(context)
+        val key = readSecret(context)
+        require(key.isNotBlank()) { "Save the Hermes API key first." }
+        val payload = JSONObject()
+            .put("request_id", approval.requestId)
+            .put("execution_generation", approval.executionGeneration)
+            .put("choice", if (allow) "once" else "deny")
+        request(cfg.baseUrl, "/v1/runs/${encodePath(runId)}/approval", "POST", key, payload)
     }
 
     private fun request(
