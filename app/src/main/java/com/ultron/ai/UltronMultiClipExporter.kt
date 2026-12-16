@@ -27,15 +27,20 @@ import kotlin.coroutines.resumeWithException
 /** Concatenates local video clips in the supplied order and saves one MP4. */
 @OptIn(UnstableApi::class)
 object UltronMultiClipExporter {
-    suspend fun export(context: Context, clips: List<Uri>): Uri = withContext(Dispatchers.IO) {
+    suspend fun export(context: Context, clips: List<StudioClipSelection>): Uri = withContext(Dispatchers.IO) {
         require(clips.isNotEmpty()) { "Add at least one video clip." }
-        require(clips.distinct().size == clips.size) { "A clip cannot appear twice in the export queue." }
+        require(clips.map { it.uri }.distinct().size == clips.size) { "A clip cannot appear twice in the export queue." }
 
         val output = File(context.cacheDir, "igris_sequence_${System.currentTimeMillis()}.mp4")
         if (output.exists()) output.delete()
 
-        val items = clips.map { uri ->
-            EditedMediaItem.Builder(MediaItem.fromUri(uri)).build()
+        val items = clips.map { clip ->
+            val clipping = MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs(clip.startMs)
+                .setEndPositionMs(clip.endMs)
+                .build()
+            val mediaItem = MediaItem.Builder().setUri(clip.uri).setClippingConfiguration(clipping).build()
+            EditedMediaItem.Builder(mediaItem).build()
         }
         val sequence = EditedMediaItemSequence.Builder(items).build()
         val composition = Composition.Builder(sequence).build()
