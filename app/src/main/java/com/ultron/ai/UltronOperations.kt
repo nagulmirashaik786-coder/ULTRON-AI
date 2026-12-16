@@ -57,7 +57,7 @@ fun UltronAgentPanel(context: Context) {
     var hasKey by remember { mutableStateOf(initialConfig.hasKey) }
     var status by remember { mutableStateOf("HERMES NOT CHECKED") }
     var output by remember { mutableStateOf("") }
-    var pendingApproval by remember { mutableStateOf<HermesPendingApproval?>(null)
+    var pendingApproval by remember { mutableStateOf<HermesPendingApproval?>(null) }
     var runId by remember { mutableStateOf(HermesAgentClient.savedRunId(context)) }
     var busy by remember { mutableStateOf(false) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
