@@ -53,9 +53,9 @@ fun UltronAgentPanel() {
         Button(onClick = { plan = UltronAgentOrchestrator.plan(mission) }, enabled = mission.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = OpsRed)) { Text("GENERATE AGENT WORK PLAN") }
         plan.forEachIndexed { index, work ->
             Column(Modifier.fillMaxWidth().background(Color(0xFF0B1B33), RoundedCornerShape(10.dp)).padding(12.dp)) {
-                Text("\${index + 1}. \${work.specialist}", color = OpsRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("${index + 1}. ${work.specialist}", color = OpsRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(work.responsibility, color = OpsWhite, fontSize = 11.sp)
-                Text("OUTPUT: \${work.output}", color = OpsMuted, fontSize = 9.sp)
+                Text("OUTPUT: ${work.output}", color = OpsMuted, fontSize = 9.sp)
             }
         }
     }
