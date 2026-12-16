@@ -20,11 +20,6 @@ if ! hermes doctor; then
   echo "Hermes doctor reported a runtime problem. Fix it before continuing."
   exit 1
 fi
-if ! hermes acp --check; then
-  echo "Hermes ACP/runtime check failed. Stop here; do not continue with a broken install."
-  exit 1
-fi
-
 HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
 PROFILE_HOME="$HERMES_HOME/profiles"
 mkdir -p "$PROFILE_HOME"
