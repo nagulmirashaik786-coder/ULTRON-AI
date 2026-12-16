@@ -64,7 +64,8 @@ object HermesAgentClient {
         require(features.optBoolean("run_submission")) { "This Hermes server does not advertise run submission." }
         require(features.optBoolean("run_status")) { "This Hermes server does not advertise run status." }
         require(features.optBoolean("run_stop")) { "This Hermes server does not advertise run cancellation." }
-        require(features.optBoolean("run_approval")) { "This Hermes server does not advertise owner approval controls." }
+        val approvalSupported = features.optBoolean("run_approval") || features.optBoolean("run_approval_response")
+        require(approvalSupported) { "This Hermes server does not advertise owner approval controls." }
         return "CONNECTED • RUNS, STATUS, CANCELLATION AND APPROVALS AVAILABLE"
     }
 
