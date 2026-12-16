@@ -1,5 +1,6 @@
 package com.ultron.ai
 
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.media.MediaMetadataRetriever
@@ -214,6 +215,9 @@ object UltronMusicMixer {
     }
 
     private fun saveToMovies(context: Context, source: File): Uri {
+        check(source.isFile && source.length() > 0L) {
+            "The audio mixer did not produce a valid MP4 file."
+        }
         val filename = "IGRIS_MIX_${System.currentTimeMillis()}.mp4"
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
@@ -228,9 +232,13 @@ object UltronMusicMixer {
             try {
                 resolver.openOutputStream(uri)?.use { output ->
                     FileInputStream(source).use { input -> input.copyTo(output) }
+                    output.flush()
                 } ?: error("Could not write the mixed video file.")
+                verifyStoredBytes(resolver, uri, source.length())
                 val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
-                resolver.update(uri, ready, null, null)
+                check(resolver.update(uri, ready, null, null) > 0) {
+                    "Could not publish the mixed video to Movies."
+                }
                 uri
             } catch (error: Throwable) {
                 resolver.delete(uri, null, null)
@@ -240,8 +248,37 @@ object UltronMusicMixer {
             val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "IGRIS")
             if (!directory.exists() && !directory.mkdirs()) error("Could not create the export folder.")
             val target = File(directory, filename)
-            FileInputStream(source).use { input -> target.outputStream().use { input.copyTo(it) } }
-            Uri.fromFile(target)
+            try {
+                FileInputStream(source).use { input ->
+                    target.outputStream().use { output ->
+                        input.copyTo(output)
+                        output.flush()
+                    }
+                }
+                check(target.isFile && target.length() == source.length()) {
+                    "The mixed video could not be saved completely."
+                }
+                Uri.fromFile(target)
+            } catch (error: Throwable) {
+                target.delete()
+                throw error
+            }
+        }
+    }
+
+    private fun verifyStoredBytes(resolver: ContentResolver, uri: Uri, expectedBytes: Long) {
+        val actualBytes = resolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArray(8 * 1024)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+            }
+            total
+        } ?: error("Could not verify the mixed video in Movies.")
+        check(actualBytes == expectedBytes) {
+            "The mixed video was not saved completely."
         }
     }
 }
