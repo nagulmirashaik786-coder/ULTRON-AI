@@ -57,6 +57,7 @@ fun UltronAgentPanel(context: Context) {
     var hasKey by remember { mutableStateOf(initialConfig.hasKey) }
     var status by remember { mutableStateOf("HERMES NOT CHECKED") }
     var output by remember { mutableStateOf("") }
+    var pendingApproval by remember { mutableStateOf<HermesPendingApproval?>(null)
     var runId by remember { mutableStateOf(HermesAgentClient.savedRunId(context)) }
     var busy by remember { mutableStateOf(false) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
@@ -72,6 +73,7 @@ fun UltronAgentPanel(context: Context) {
                     status = "RUN STATUS: ${snapshot.status.uppercase()}"
                     if (snapshot.output.isNotBlank()) output = snapshot.output
                     if (snapshot.error.isNotBlank()) output = snapshot.error
+                    pendingApproval = snapshot.pendingApproval
                     busy = false
                 }
             } catch (e: Exception) {
@@ -137,10 +139,11 @@ fun UltronAgentPanel(context: Context) {
                                 status = "HERMES: ${state.uppercase()}"
                                 if (snapshot.output.isNotBlank()) output = snapshot.output
                                 if (snapshot.error.isNotBlank()) output = snapshot.error
+                                pendingApproval = snapshot.pendingApproval
                                 if (terminal) busy = false
                             }
                         }
-                        if (!terminal) mainHandler.post {
+                        if (!terminal && polling.get()) mainHandler.post {
                             status = "RUN STILL MAY BE ACTIVE • USE REFRESH STATUS"
                             busy = false
                         }
@@ -171,6 +174,38 @@ fun UltronAgentPanel(context: Context) {
         }
         Text(status, color = if (status.startsWith("CONNECTED")) Color(0xFF5FE0A0) else OpsMuted, fontSize = 9.sp)
         if (runId.isNotBlank()) Text("LAST RUN ID: $runId", color = OpsMuted, fontSize = 8.sp)
+        pendingApproval?.let { approval ->
+            Column(Modifier.fillMaxWidth().background(Color(0xFF33290D), RoundedCornerShape(10.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("HERMES NEEDS YOUR APPROVAL", color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(approval.summary, color = OpsWhite, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        val selected = approval
+                        busy = true
+                        Thread {
+                            try {
+                                HermesAgentClient.resolveApproval(context, runId, selected, true)
+                                mainHandler.post { pendingApproval = null; status = "APPROVED ONCE • HERMES RESUMING"; busy = false }
+                            } catch (e: Exception) {
+                                mainHandler.post { status = "APPROVAL FAILED • ${e.message ?: "unknown error"}"; busy = false }
+                            }
+                        }.start()
+                    }, enabled = !busy, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF207A55))) { Text("APPROVE ONCE") }
+                    OutlinedButton(onClick = {
+                        val selected = approval
+                        busy = true
+                        Thread {
+                            try {
+                                HermesAgentClient.resolveApproval(context, runId, selected, false)
+                                mainHandler.post { pendingApproval = null; status = "DENIED • HERMES RESUMING"; busy = false }
+                            } catch (e: Exception) {
+                                mainHandler.post { status = "DENIAL FAILED • ${e.message ?: "unknown error"}"; busy = false }
+                            }
+                        }.start()
+                    }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("DENY") }
+                }
+            }
+        }
         if (output.isNotBlank()) {
             Divider(color = Color(0xFF263B59))
             Text("HERMES RESULT", color = OpsRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
