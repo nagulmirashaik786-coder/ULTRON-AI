@@ -256,7 +256,7 @@ fun CreatorStudioPanel(context: Context) {
                     val start = clipTrimStarts[uri] ?: 0L
                     val end = clipTrimEnds[uri] ?: duration
                     if (duration > 0L && runCatching { StudioClipTimeline.validateTrim(duration, start, end) }.isSuccess)
-                        StudioClipSelection(uri, start, end) else null
+                        StudioClipSelection(uri, start, end, duration) else null
                 }
                 if (clips.isNotEmpty() && clips.size == clipQueue.size && !multiClipExporting) {
                     scope.launch {
