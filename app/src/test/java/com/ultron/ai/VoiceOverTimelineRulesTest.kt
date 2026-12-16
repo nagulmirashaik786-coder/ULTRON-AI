@@ -17,7 +17,7 @@ class VoiceOverTimelineRulesTest {
     }
 
     @Test fun limitsNarrationToRemainingVideoDuration() {
-        assertEquals(3_000L, VoiceOverTimelineRules.availableVoiceDurationMs(10_000, 2_000, 5_000))
+        assertEquals(3_000L, VoiceOverTimelineRules.availableVoiceDurationMs(10_000, 2_000, 3_000))
         assertEquals(8_000L, VoiceOverTimelineRules.availableVoiceDurationMs(10_000, 2_000, 20_000))
     }
 
