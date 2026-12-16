@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
+import android.media.MediaMetadataRetriever
 import android.content.ContentValues
 import android.os.Build
 import android.os.Environment
@@ -45,6 +46,9 @@ private val StudioWhite = Color(0xFFF5F3F4)
 fun CreatorStudioPanel(context: Context) {
     var selectedVideo by remember { mutableStateOf<Uri?>(null) }
     val clipQueue = remember { mutableStateListOf<Uri>() }
+    val clipDurations = remember { mutableStateMapOf<Uri, Long>() }
+    val clipTrimStarts = remember { mutableStateMapOf<Uri, Long>() }
+    val clipTrimEnds = remember { mutableStateMapOf<Uri, Long>() }
     var clipQueueMessage by remember { mutableStateOf("") }
     var multiClipExporting by remember { mutableStateOf(false) }
     var multiClipExportMessage by remember { mutableStateOf("") }
@@ -100,6 +104,20 @@ fun CreatorStudioPanel(context: Context) {
         val added = uris.filterNot { it in clipQueue }
         clipQueue.addAll(added)
         added.forEach { uri ->
+            clipTrimStarts[uri] = 0L
+            scope.launch {
+                val duration = withContext(Dispatchers.IO) {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(context, uri)
+                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                    } finally { retriever.release() }
+                }
+                if (duration > 0L && uri in clipQueue) {
+                    clipDurations[uri] = duration
+                    clipTrimEnds[uri] = duration
+                }
+            }
             try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             catch (_: SecurityException) { /* Provider may grant temporary access only. */ }
         }
@@ -169,18 +187,43 @@ fun CreatorStudioPanel(context: Context) {
                     Text("${index + 1}. ${uri.lastPathSegment ?: "Video clip"}", color = StudioMuted, fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1)
                     TextButton(onClick = { if (index > 0) { val item = clipQueue.removeAt(index); clipQueue.add(index - 1, item) } }) { Text("↑", color = StudioWhite) }
                     TextButton(onClick = { if (index < clipQueue.lastIndex) { val item = clipQueue.removeAt(index); clipQueue.add(index + 1, item) } }) { Text("↓", color = StudioWhite) }
-                    TextButton(onClick = { clipQueue.removeAt(index) }) { Text("×", color = StudioRed) }
+                    TextButton(onClick = {
+                        clipQueue.removeAt(index)
+                        clipDurations.remove(uri); clipTrimStarts.remove(uri); clipTrimEnds.remove(uri)
+                    }) { Text("×", color = StudioRed) }
+                }
+                val clipDuration = clipDurations[uri] ?: 0L
+                val start = clipTrimStarts[uri] ?: 0L
+                val end = clipTrimEnds[uri] ?: clipDuration
+                if (clipDuration > 0L) {
+                    Text("TRIM ${formatStudioTime(start.toInt())} – ${formatStudioTime(end.toInt())} / ${formatStudioTime(clipDuration.toInt())}", color = StudioMuted, fontSize = 9.sp)
+                    Text("START", color = StudioMuted, fontSize = 9.sp)
+                    Slider(value = start.toFloat().coerceIn(0f, clipDuration.toFloat()), onValueChange = { value ->
+                        clipTrimStarts[uri] = value.toLong().coerceAtMost((end - 500L).coerceAtLeast(0L))
+                    }, valueRange = 0f..clipDuration.toFloat(), colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed))
+                    Text("END", color = StudioMuted, fontSize = 9.sp)
+                    Slider(value = end.toFloat().coerceIn(0f, clipDuration.toFloat()), onValueChange = { value ->
+                        clipTrimEnds[uri] = value.toLong().coerceAtLeast((start + 500L).coerceAtMost(clipDuration))
+                    }, valueRange = 0f..clipDuration.toFloat(), colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed))
+                } else {
+                    Text("Reading clip duration…", color = StudioMuted, fontSize = 9.sp)
                 }
             }
-            TextButton(onClick = { clipQueue.clear(); clipQueueMessage = "Clip queue cleared." }) { Text("CLEAR QUEUE", color = StudioRed) }
+            TextButton(onClick = { clipQueue.clear(); clipDurations.clear(); clipTrimStarts.clear(); clipTrimEnds.clear(); clipQueueMessage = "Clip queue cleared." }) { Text("CLEAR QUEUE", color = StudioRed) }
         } else {
             Text("No clips queued yet.", color = StudioMuted, fontSize = 10.sp)
         }
         if (clipQueueMessage.isNotBlank()) Text(clipQueueMessage, color = StudioMuted, fontSize = 10.sp)
         Button(
             onClick = {
-                val clips = clipQueue.toList()
-                if (clips.isNotEmpty() && !multiClipExporting) {
+                val clips = clipQueue.mapNotNull { uri ->
+                    val duration = clipDurations[uri] ?: 0L
+                    val start = clipTrimStarts[uri] ?: 0L
+                    val end = clipTrimEnds[uri] ?: duration
+                    if (duration > 0L && runCatching { StudioClipTimeline.validateTrim(duration, start, end) }.isSuccess)
+                        StudioClipSelection(uri, start, end) else null
+                }
+                if (clips.isNotEmpty() && clips.size == clipQueue.size && !multiClipExporting) {
                     scope.launch {
                         multiClipExporting = true
                         multiClipExportMessage = "Combining ${clips.size} clips in queue order…"
@@ -193,7 +236,10 @@ fun CreatorStudioPanel(context: Context) {
                     }
                 }
             },
-            enabled = clipQueue.isNotEmpty() && !multiClipExporting && !musicExporting && !exporting,
+            enabled = clipQueue.isNotEmpty() && clipQueue.all { uri ->
+                val duration = clipDurations[uri] ?: 0L
+                duration > 0L && runCatching { StudioClipTimeline.validateTrim(duration, clipTrimStarts[uri] ?: 0L, clipTrimEnds[uri] ?: duration) }.isSuccess
+            } && !multiClipExporting && !musicExporting && !exporting,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
         ) {
