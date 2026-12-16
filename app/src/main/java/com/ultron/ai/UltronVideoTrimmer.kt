@@ -1,5 +1,6 @@
 package com.ultron.ai
 
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.media.MediaCodec
@@ -99,6 +100,7 @@ object UltronVideoTrimmer {
                                 }
                             } ?: error("Could not write the exported video.")
                             check(temp.length() > 0L) { "The exported video is empty." }
+                            verifyStoredBytes(resolver, outputUri, temp.length())
                             values.clear()
                             values.put(MediaStore.Video.Media.IS_PENDING, 0)
                             check(resolver.update(outputUri, values, null, null) > 0) {
@@ -139,4 +141,20 @@ object UltronVideoTrimmer {
         }.onFailure { error ->
             if (error is CancellationException) throw error
         }
+}
+
+private fun verifyStoredBytes(resolver: ContentResolver, uri: Uri, expectedBytes: Long) {
+    val actualBytes = resolver.openInputStream(uri)?.use { input ->
+        val buffer = ByteArray(8 * 1024)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+        }
+        total
+    } ?: error("Could not verify the exported video in Movies.")
+    check(actualBytes == expectedBytes) {
+        "The exported video was not saved completely."
+    }
 }
