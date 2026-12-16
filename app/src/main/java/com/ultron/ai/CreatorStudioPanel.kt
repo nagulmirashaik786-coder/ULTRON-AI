@@ -88,6 +88,9 @@ fun CreatorStudioPanel(context: Context) {
     val scope = rememberCoroutineScope()
     DisposableEffect(Unit) {
         onDispose {
+            runCatching { videoView?.stopPlayback() }
+            videoView = null
+            playing = false
             runCatching { voiceRecorder.cancel() }
             runCatching { voicePreviewPlayer?.release() }
             voicePreviewPlayer = null
@@ -337,6 +340,11 @@ fun CreatorStudioPanel(context: Context) {
                     }
                     if (playing && !player.isPlaying) player.start()
                     if (!playing && player.isPlaying) player.pause()
+                },
+                onRelease = { player ->
+                    runCatching { player.stopPlayback() }
+                    if (videoView === player) videoView = null
+                    playing = false
                 }
                 )
                 if (captionText.isNotBlank()) {
