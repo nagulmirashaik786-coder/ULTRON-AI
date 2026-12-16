@@ -29,6 +29,17 @@ class StudioClipTimelineTest {
         assertEquals(listOf(0L, 800L, 1800L), StudioClipTimeline.trimmedStartTimes(clips))
     }
 
+    @Test fun rejectsTrimmedTimelineDurationOverflow() {
+        assertThrows(IllegalArgumentException::class.java) {
+            StudioClipTimeline.trimmedDuration(
+                listOf(
+                    StudioClipTrim("a", 0L, Long.MAX_VALUE),
+                    StudioClipTrim("b", 0L, 1L)
+                )
+            )
+        }
+    }
+
     @Test fun rejectsDuplicateClipsInTrimmedTimeline() {
         val clip = StudioClipTrim("same", 0L, 1000L)
         assertThrows(IllegalArgumentException::class.java) {
