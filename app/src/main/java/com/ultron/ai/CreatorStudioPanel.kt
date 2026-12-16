@@ -215,7 +215,7 @@ fun CreatorStudioPanel(context: Context) {
                     Text("END", color = StudioMuted, fontSize = 9.sp)
                     Slider(value = end.toFloat().coerceIn(0f, clipDuration.toFloat()), onValueChange = { value ->
                         clipTrimEnds[uri] = value.toLong().coerceAtLeast((start + 500L).coerceAtMost(clipDuration))
-                    }, valueRange = 0f..clipDuration.toFloat(), colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed))
+                    }, valueRange = 0f..clipDuration.toFloat(), enabled = !multiClipExporting, colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed))
                 } else if (clipDuration < 0L) {
                     Text("Could not read this video. Remove it and select a supported file.", color = Color(0xFFFF8A80), fontSize = 9.sp)
                 } else {
