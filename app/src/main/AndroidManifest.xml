@@ -11,7 +11,8 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="IGRIS"
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:networkSecurityConfig="@xml/network_security_config">
         <service
             android:name=".WakeWordService"
             android:exported="false"
