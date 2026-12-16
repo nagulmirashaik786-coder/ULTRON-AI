@@ -9,7 +9,6 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
@@ -26,6 +25,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
+import java.io.RandomAccessFile
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -53,7 +53,8 @@ object UltronMusicMixer {
             }
         }
 
-        val output = File(context.cacheDir, "ultron_mix_${System.currentTimeMillis()}.mp4")
+        var temporarySilenceFile: File? = null
+        val output = File(context.cacheDir, "igris_mix_${System.currentTimeMillis()}.mp4")
         if (output.exists()) output.delete()
 
         val clipping = MediaItem.ClippingConfiguration.Builder()
@@ -88,13 +89,18 @@ object UltronMusicMixer {
             val voiceItem = EditedMediaItem.Builder(
                 MediaItem.Builder().setUri(voiceUri).setClippingConfiguration(voiceClipping).build()
             ).setEffects(volumeEffects(voiceVolume)).build()
-            val voiceSequenceBuilder = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
-            if (voiceOffsetMs > 0) {
-                // Media3 expects the gap duration in microseconds.
-                voiceSequenceBuilder.addGap(VoiceOverTimelineRules.gapDurationUs(voiceOffsetMs))
-                voiceSequenceBuilder.experimentalSetForceAudioTrack(true)
+            // Media3 1.8.1 has no public gap-item builder. Prepend a short
+            // silent WAV item so the narration begins at the requested offset.
+            val voiceItems = if (voiceOffsetMs > 0) {
+                val silenceFile = File(context.cacheDir, "igris_voice_gap_${System.currentTimeMillis()}.wav")
+                createSilenceWav(silenceFile, voiceOffsetMs)
+                temporarySilenceFile = silenceFile
+                val silenceItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(silenceFile))).build()
+                listOf(silenceItem, voiceItem)
+            } else {
+                listOf(voiceItem)
             }
-            val voiceSequence = voiceSequenceBuilder.addItem(voiceItem).build()
+            val voiceSequence = EditedMediaItemSequence.Builder(voiceItems).build()
             Composition.Builder(videoSequence, musicSequence, voiceSequence).build()
         }
 
@@ -131,6 +137,38 @@ object UltronMusicMixer {
             savedUri
         } finally {
             output.delete()
+            temporarySilenceFile?.delete()
+        }
+    }
+
+    /** Creates a mono 16-bit PCM WAV containing silence, without buffering it in memory. */
+    private fun createSilenceWav(file: File, durationMs: Int) {
+        require(durationMs > 0)
+        val sampleRate = 44_100
+        val channels = 1
+        val bitsPerSample = 16
+        val dataSize = (sampleRate.toLong() * channels * (bitsPerSample / 8) * durationMs / 1_000L)
+        require(dataSize <= 0xFFFF_FFFFL - 36L) { "Voice-over gap is too long." }
+        RandomAccessFile(file, "rw").use { wav ->
+            wav.setLength(44L + dataSize)
+            wav.seek(0)
+            fun writeAscii(value: String) = wav.write(value.toByteArray(Charsets.US_ASCII))
+            fun writeLe(value: Long, bytes: Int) {
+                repeat(bytes) { index -> wav.write(((value ushr (8 * index)) and 0xFF).toInt()) }
+            }
+            writeAscii("RIFF")
+            writeLe(36L + dataSize, 4)
+            writeAscii("WAVE")
+            writeAscii("fmt ")
+            writeLe(16, 4)
+            writeLe(1, 2)
+            writeLe(channels.toLong(), 2)
+            writeLe(sampleRate.toLong(), 4)
+            writeLe((sampleRate * channels * bitsPerSample / 8).toLong(), 4)
+            writeLe((channels * bitsPerSample / 8).toLong(), 2)
+            writeLe(bitsPerSample.toLong(), 2)
+            writeAscii("data")
+            writeLe(dataSize, 4)
         }
     }
 
