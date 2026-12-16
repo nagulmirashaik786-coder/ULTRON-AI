@@ -217,8 +217,8 @@ fun CreatorStudioPanel(context: Context) {
                     StudioClipSelection(uri, start, end) else null
             }
             if (timelineSelections.size == clipQueue.size && timelineSelections.isNotEmpty()) {
-                val totalDuration = StudioClipTimeline.trimmedDuration(timelineSelections)
-                val starts = StudioClipTimeline.trimmedStartTimes(timelineSelections)
+                val totalDuration = StudioClipTimeline.trimmedDuration(timelineSelections.map { StudioClipTrim(it.uri.toString(), it.startMs, it.endMs) })
+                val starts = StudioClipTimeline.trimmedStartTimes(timelineSelections.map { StudioClipTrim(it.uri.toString(), it.startMs, it.endMs) })
                 Text(
                     "EDIT TIMELINE  •  ${timelineSelections.size} CLIPS  •  TOTAL ${formatStudioTime(totalDuration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())}",
                     color = StudioRed, fontSize = 10.sp, fontWeight = FontWeight.Bold
