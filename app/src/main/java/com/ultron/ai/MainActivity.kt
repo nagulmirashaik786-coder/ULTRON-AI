@@ -152,6 +152,9 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
     LaunchedEffect(sharedUrl) { if (!sharedUrl.isNullOrBlank()) tab = "DOWNLOADS" }
     var heard by remember { mutableStateOf("AWAITING YOUR COMMAND") }
     var listening by remember { mutableStateOf(false) }
+    var wakeEnabled by remember {
+        mutableStateOf(context.getSharedPreferences("igris_wake_word", Context.MODE_PRIVATE).getBoolean("enabled", false))
+    }
     val speechLanguages = listOf("English (India)" to "en-IN", "Telugu (India)" to "te-IN", "Hindi (India)" to "hi-IN")
     var speechLanguage by remember { mutableStateOf(prefs.getString("voice_language", "en-IN") ?: "en-IN") }
     var languageMenuExpanded by remember { mutableStateOf(false) }
@@ -241,6 +244,8 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
     LaunchedEffect(wakeWordDetected) {
         if (wakeWordDetected) {
             onWakeWordConsumed()
+            wakeEnabled = false
+            context.getSharedPreferences("igris_wake_word", Context.MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
             listening = true
             val wakeIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -328,17 +333,17 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                     }
                 }
                 item {
-                    var wakeEnabled by remember {
-                        mutableStateOf(context.getSharedPreferences("igris_wake_word", Context.MODE_PRIVATE).getBoolean("enabled", false))
-                    }
                     val wakePermissionLauncher = rememberLauncherForActivityResult(
-                        ActivityResultContracts.RequestPermission()
-                    ) { granted ->
-                        if (granted) {
+                        ActivityResultContracts.RequestMultiplePermissions()
+                    ) { permissions ->
+                        if (permissions[android.Manifest.permission.RECORD_AUDIO] == true) {
                             context.getSharedPreferences("igris_wake_word", Context.MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
                             WakeWordService.start(context)
                             wakeEnabled = true
-                            heard = "HEY IGRIS WAKE WORD ACTIVE"
+                            val notificationsAllowed = android.os.Build.VERSION.SDK_INT < 33 ||
+                                permissions["android.permission.POST_NOTIFICATIONS"] == true
+                            heard = if (notificationsAllowed) "HEY IGRIS WAKE WORD ACTIVE"
+                                else "WAKE WORD ACTIVE — ALLOW NOTIFICATIONS TO SEE WAKE ALERTS"
                         } else {
                             heard = "MICROPHONE PERMISSION REQUIRED FOR WAKE WORD"
                         }
@@ -358,12 +363,10 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                                 checked = wakeEnabled,
                                 onCheckedChange = { enable ->
                                     if (enable) {
-                                        if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                                            context.getSharedPreferences("igris_wake_word", Context.MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
-                                            WakeWordService.start(context)
-                                            wakeEnabled = true
-                                            heard = "HEY IGRIS WAKE WORD ACTIVE"
-                                        } else wakePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+                                        val requested = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                            arrayOf(android.Manifest.permission.RECORD_AUDIO, "android.permission.POST_NOTIFICATIONS")
+                                        } else arrayOf(android.Manifest.permission.RECORD_AUDIO)
+                                        wakePermissionLauncher.launch(requested)
                                     } else {
                                         WakeWordService.stop(context)
                                         context.getSharedPreferences("igris_wake_word", Context.MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
