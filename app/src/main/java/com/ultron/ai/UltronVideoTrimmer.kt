@@ -77,6 +77,9 @@ object UltronVideoTrimmer {
                     require(wroteSamples > 0) { "No media samples found in this trim range." }
                     activeMuxer.stop()
                     muxer = null
+                    check(temp.isFile && temp.length() > 0L) {
+                        "The video trimmer did not produce a valid MP4 file."
+                    }
                     val displayName = "IGRIS_${System.currentTimeMillis()}.mp4"
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         val values = ContentValues().apply {
@@ -90,11 +93,17 @@ object UltronVideoTrimmer {
                             ?: error("Could not create the exported video.")
                         try {
                             resolver.openOutputStream(outputUri)?.use { output ->
-                                FileInputStream(temp).use { input -> input.copyTo(output) }
+                                FileInputStream(temp).use { input ->
+                                    input.copyTo(output)
+                                    output.flush()
+                                }
                             } ?: error("Could not write the exported video.")
+                            check(temp.length() > 0L) { "The exported video is empty." }
                             values.clear()
                             values.put(MediaStore.Video.Media.IS_PENDING, 0)
-                            resolver.update(outputUri, values, null, null)
+                            check(resolver.update(outputUri, values, null, null) > 0) {
+                                "Could not publish the exported video to Movies."
+                            }
                             outputUri
                         } catch (error: Throwable) {
                             resolver.delete(outputUri, null, null)
@@ -104,8 +113,21 @@ object UltronVideoTrimmer {
                         val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "IGRIS")
                         if (!directory.exists() && !directory.mkdirs()) error("Could not create the export folder.")
                         val output = File(directory, displayName)
-                        FileInputStream(temp).use { input -> FileOutputStream(output).use { input.copyTo(it) } }
-                        Uri.fromFile(output)
+                        try {
+                            FileInputStream(temp).use { input ->
+                                FileOutputStream(output).use { stream ->
+                                    input.copyTo(stream)
+                                    stream.flush()
+                                }
+                            }
+                            check(output.isFile && output.length() == temp.length()) {
+                                "The exported video could not be saved completely."
+                            }
+                            Uri.fromFile(output)
+                        } catch (error: Throwable) {
+                            output.delete()
+                            throw error
+                        }
                     }
                 } finally {
                     try { muxer?.stop() } catch (_: Exception) { }
