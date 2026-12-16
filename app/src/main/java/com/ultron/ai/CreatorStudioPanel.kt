@@ -184,7 +184,7 @@ fun CreatorStudioPanel(context: Context) {
                         multiClipExporting = true
                         multiClipExportMessage = "Combining ${clips.size} clips in queue order…"
                         runCatching { UltronMultiClipExporter.export(context, clips) }
-                            .onSuccess { multiClipExportMessage = "Combined MP4 saved to Movies/ULTRON." }
+                            .onSuccess { multiClipExportMessage = "Combined MP4 saved to Movies/IGIRIS." }
                             .onFailure { error ->
                                 multiClipExportMessage = error.message ?: "Combined export failed. Check that every clip is readable."
                             }
@@ -348,7 +348,7 @@ fun CreatorStudioPanel(context: Context) {
                             runCatching {
                                 UltronCaptionBurner.export(context, source, timedSrt, trimStartMs, trimEndMs)
                             }.onSuccess {
-                                captionExportMessage = "Timed-caption MP4 saved to Movies/ULTRON."
+                                captionExportMessage = "Timed-caption MP4 saved to Movies/IGIRIS."
                             }.onFailure { error ->
                                 captionExportMessage = error.message ?: "Caption rendering failed. Try another video."
                             }
@@ -450,7 +450,7 @@ fun CreatorStudioPanel(context: Context) {
                             runCatching {
                                 UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs, originalAudioVolume, musicVolume, voiceUri, voiceVolume)
                             }.onSuccess {
-                                musicMessage = "Mixed video saved to Movies/ULTRON."
+                                musicMessage = "Mixed video saved to Movies/IGIRIS."
                             }.onFailure { error ->
                                 musicMessage = error.message ?: "Music mix export failed. Try another audio file."
                             }
@@ -495,7 +495,7 @@ fun CreatorStudioPanel(context: Context) {
                             exportMessage = "Exporting trimmed video…"
                             val result = UltronVideoTrimmer.trimAndExport(context, source, trimStartMs, trimEndMs)
                             result.onSuccess { uri ->
-                                exportMessage = if (uri != null) "Saved to Movies/ULTRON." else "Export completed."
+                                exportMessage = if (uri != null) "Saved to Movies/IGIRIS." else "Export completed."
                             }.onFailure { error ->
                                 exportMessage = error.message ?: "Export failed. Try another video format."
                             }
@@ -554,12 +554,12 @@ private fun saveStudioSubtitle(context: Context, caption: String, startMs: Int, 
     require(caption.isNotBlank()) { "Enter caption text first." }
     require(endMs > startMs) { "Choose a valid subtitle time range." }
     val subtitle = StudioSubtitleFormatter.singleCue(caption, startMs, endMs)
-    val filename = "ULTRON_subtitles_${System.currentTimeMillis()}.srt"
+    val filename = "IGIRIS_subtitles_${System.currentTimeMillis()}.srt"
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
             put(MediaStore.MediaColumns.MIME_TYPE, "application/x-subrip")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ULTRON")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/IGIRIS")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val resolver = context.contentResolver
@@ -570,13 +570,13 @@ private fun saveStudioSubtitle(context: Context, caption: String, startMs: Int, 
                 ?: error("Could not write subtitle file.")
             val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             resolver.update(uri, ready, null, null)
-            "Downloads/ULTRON/$filename"
+            "Downloads/IGIRIS/$filename"
         } catch (error: Throwable) {
             resolver.delete(uri, null, null)
             throw error
         }
     } else {
-        val folder = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "ULTRON")
+        val folder = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "IGIRIS")
         if (!folder.exists() && !folder.mkdirs()) error("Could not create subtitle folder.")
         File(folder, filename).writeText(subtitle, Charsets.UTF_8)
         folder.absolutePath + "/" + filename
