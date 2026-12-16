@@ -463,6 +463,7 @@ fun CreatorStudioPanel(context: Context) {
                         } else voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     },
                     modifier = Modifier.weight(1f),
+                    enabled = !musicExporting,
                     colors = ButtonDefaults.buttonColors(containerColor = if (voiceRecording) Color(0xFF174EA6) else StudioRed)
                 ) { Text(if (voiceRecording) "STOP RECORDING" else "RECORD VOICE") }
                 OutlinedButton(
@@ -480,7 +481,7 @@ fun CreatorStudioPanel(context: Context) {
                             }.onFailure { voiceMessage = it.message ?: "Preview failed." }
                         }
                     },
-                    enabled = voiceUri != null && !voiceRecording,
+                    enabled = voiceUri != null && !voiceRecording && !musicExporting,
                     border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
                 ) { Text("PREVIEW", color = StudioWhite) }
             }
@@ -489,13 +490,14 @@ fun CreatorStudioPanel(context: Context) {
                     onClick = {
                         runCatching { voicePreviewPlayer?.release(); voicePreviewPlayer = null; voiceUri?.let { voiceRecorder.delete(it) }; voiceUri = null; voiceOffsetMs = 0; voiceMessage = "Voice-over recording removed." }
                     },
+                    enabled = !musicExporting,
                     modifier = Modifier.fillMaxWidth(),
                     border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
                 ) { Text("DELETE VOICE-OVER", color = StudioRed) }
             }
             if (voiceMessage.isNotBlank()) Text(voiceMessage, color = StudioMuted, fontSize = 10.sp)
             Text("VOICE-OVER VOLUME  •  ${(voiceVolume * 100).toInt()}%", color = StudioMuted, fontSize = 10.sp)
-            Slider(value = voiceVolume, onValueChange = { voiceVolume = it }, valueRange = 0f..1f, enabled = voiceUri != null && !voiceRecording, colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed))
+            Slider(value = voiceVolume, onValueChange = { voiceVolume = it }, valueRange = 0f..1f, enabled = voiceUri != null && !voiceRecording && !musicExporting, colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed))
             Text("VOICE START POSITION  •  ${formatStudioTime(VoiceOverTimelineRules.clampOffsetMs(voiceOffsetMs, (trimEndMs - trimStartMs - 1).coerceAtLeast(0)))}", color = StudioMuted, fontSize = 10.sp)
             Text("Choose when narration begins in the trimmed video. The position is measured from the start of the exported clip.", color = StudioMuted, fontSize = 9.sp)
             Slider(
@@ -506,7 +508,7 @@ fun CreatorStudioPanel(context: Context) {
                     )
                 },
                 valueRange = 0f..(trimEndMs - trimStartMs - 1).coerceAtLeast(1).toFloat(),
-                enabled = voiceUri != null && !voiceRecording && trimEndMs > trimStartMs,
+                enabled = voiceUri != null && !voiceRecording && !musicExporting && trimEndMs > trimStartMs,
                 colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed)
             )
             Text("BACKGROUND MUSIC MIX", color = StudioWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -554,7 +556,7 @@ fun CreatorStudioPanel(context: Context) {
                     }
                 },
                 enabled = selectedMusic != null && durationMs > 1000 &&
-                    trimEndMs > trimStartMs && !musicExporting && !exporting,
+                    trimEndMs > trimStartMs && !voiceRecording && !musicExporting && !exporting,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
             ) {
