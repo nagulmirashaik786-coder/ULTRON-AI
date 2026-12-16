@@ -106,16 +106,27 @@ fun CreatorStudioPanel(context: Context) {
         added.forEach { uri ->
             clipTrimStarts[uri] = 0L
             scope.launch {
-                val duration = withContext(Dispatchers.IO) {
-                    val retriever = MediaMetadataRetriever()
-                    try {
-                        retriever.setDataSource(context, uri)
-                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-                    } finally { retriever.release() }
+                val durationResult = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val retriever = MediaMetadataRetriever()
+                        try {
+                            retriever.setDataSource(context, uri)
+                            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                                ?.toLongOrNull()?.takeIf { it > 0L }
+                                ?: error("The selected file does not contain a readable video duration.")
+                        } finally {
+                            retriever.release()
+                        }
+                    }
                 }
-                if (duration > 0L && uri in clipQueue) {
-                    clipDurations[uri] = duration
-                    clipTrimEnds[uri] = duration
+                if (uri in clipQueue) {
+                    durationResult.onSuccess { duration ->
+                        clipDurations[uri] = duration
+                        clipTrimEnds[uri] = duration
+                    }.onFailure {
+                        clipDurations[uri] = -1L
+                        clipQueueMessage = "Could not read this video. Remove it and choose another supported file."
+                    }
                 }
             }
             try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -205,6 +216,8 @@ fun CreatorStudioPanel(context: Context) {
                     Slider(value = end.toFloat().coerceIn(0f, clipDuration.toFloat()), onValueChange = { value ->
                         clipTrimEnds[uri] = value.toLong().coerceAtLeast((start + 500L).coerceAtMost(clipDuration))
                     }, valueRange = 0f..clipDuration.toFloat(), colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed))
+                } else if (clipDuration < 0L) {
+                    Text("Could not read this video. Remove it and select a supported file.", color = Color(0xFFFF8A80), fontSize = 9.sp)
                 } else {
                     Text("Reading clip duration…", color = StudioMuted, fontSize = 9.sp)
                 }
