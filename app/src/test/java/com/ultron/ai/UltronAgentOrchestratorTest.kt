@@ -17,8 +17,20 @@ class UltronAgentOrchestratorTest {
     }
 
     @Test fun securityMissionIncludesSecuritySpecialist() {
-        val roles = UltronAgentOrchestrator.plan("Perform an authorised security audit").map { it.specialist }
-        assertTrue("SECURITY SPECIALIST" in roles)
+        val securityWork = UltronAgentOrchestrator.plan("Perform an authorised security audit")
+            .first { it.specialist == "SECURITY SPECIALIST" }
+        assertTrue(securityWork.output.contains("Permission-gated"))
+    }
+
+    @Test fun everyNonBlankMissionStartsWithLeadAndEndsWithQuality() {
+        val plan = UltronAgentOrchestrator.plan("Prepare a mission brief")
+        assertEquals("MISSION LEAD", plan.first().specialist)
+        assertEquals("QUALITY SPECIALIST", plan.last().specialist)
+    }
+
+    @Test fun repeatedKeywordsNeverDuplicateRoles() {
+        val roles = UltronAgentOrchestrator.plan("Build and debug an app with code").map { it.specialist }
+        assertEquals(roles.size, roles.distinct().size)
     }
 
     @Test fun mediaMissionIncludesCreatorSpecialist() {
