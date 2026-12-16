@@ -263,12 +263,16 @@ fun CreatorStudioPanel(context: Context) {
                     scope.launch {
                         multiClipExporting = true
                         multiClipExportMessage = "Combining ${clips.size} clips in queue order…"
-                        runCatching { UltronMultiClipExporter.export(context, clips) }
-                            .onSuccess { multiClipExportMessage = "Combined MP4 saved to Movies/IGRIS." }
-                            .onFailure { error ->
-                                multiClipExportMessage = error.message ?: "Combined export failed. Check that every clip is readable."
-                            }
-                        multiClipExporting = false
+                        try {
+                            UltronMultiClipExporter.export(context, clips)
+                            multiClipExportMessage = "Combined MP4 saved to Movies/IGRIS."
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Throwable) {
+                            multiClipExportMessage = error.message ?: "Combined export failed. Check that every clip is readable."
+                        } finally {
+                            multiClipExporting = false
+                        }
                     }
                 }
             },
@@ -428,14 +432,16 @@ fun CreatorStudioPanel(context: Context) {
                         scope.launch {
                             captionExporting = true
                             captionExportMessage = "Rendering timestamped captions into video…"
-                            runCatching {
+                            try {
                                 UltronCaptionBurner.export(context, source, timedSrt, trimStartMs, trimEndMs)
-                            }.onSuccess {
                                 captionExportMessage = "Timed-caption MP4 saved to Movies/IGRIS."
-                            }.onFailure { error ->
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Throwable) {
                                 captionExportMessage = error.message ?: "Caption rendering failed. Try another video."
+                            } finally {
+                                captionExporting = false
                             }
-                            captionExporting = false
                         }
                     }
                 },
@@ -549,14 +555,16 @@ fun CreatorStudioPanel(context: Context) {
                         scope.launch {
                             musicExporting = true
                             musicMessage = if (soundtrack == null) "Mixing original audio with voice-over…" else "Mixing original audio with background music…"
-                            runCatching {
+                            try {
                                 UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs, originalAudioVolume, musicVolume, voiceUri, voiceVolume, VoiceOverTimelineRules.clampOffsetMs(voiceOffsetMs, (trimEndMs - trimStartMs - 1).coerceAtLeast(0)))
-                            }.onSuccess {
                                 musicMessage = "Mixed video saved to Movies/IGRIS."
-                            }.onFailure { error ->
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Throwable) {
                                 musicMessage = error.message ?: "Audio mix export failed. Try another audio file."
+                            } finally {
+                                musicExporting = false
                             }
-                            musicExporting = false
                         }
                     }
                 },
@@ -603,13 +611,20 @@ fun CreatorStudioPanel(context: Context) {
                         scope.launch {
                             exporting = true
                             exportMessage = "Exporting trimmed video…"
-                            val result = UltronVideoTrimmer.trimAndExport(context, source, trimStartMs, trimEndMs)
-                            result.onSuccess { uri ->
-                                exportMessage = if (uri != null) "Saved to Movies/IGRIS." else "Export completed."
-                            }.onFailure { error ->
+                            try {
+                                val result = UltronVideoTrimmer.trimAndExport(context, source, trimStartMs, trimEndMs)
+                                result.onSuccess { uri ->
+                                    exportMessage = if (uri != null) "Saved to Movies/IGRIS." else "Export completed."
+                                }.onFailure { error ->
+                                    exportMessage = error.message ?: "Export failed. Try another video format."
+                                }
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Throwable) {
                                 exportMessage = error.message ?: "Export failed. Try another video format."
+                            } finally {
+                                exporting = false
                             }
-                            exporting = false
                         }
                     }
                 },
