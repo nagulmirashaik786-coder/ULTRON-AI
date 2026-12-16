@@ -217,7 +217,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                     onSpeak("Removed $count completed tasks.")
                 }
                 null -> {
-                    heard = "IGIRIS IS THINKING"
+                    heard = "IGRIS IS THINKING"
                     val history = HybridBrain.savedHistory(context)
                     HybridBrain.ask(context, phrase, history) { answer, mode ->
                         HybridBrain.saveVoiceExchange(context, phrase, answer, mode)
@@ -248,7 +248,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("IGIRIS", color = White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+                            Text("IGRIS", color = White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
                             Text("PERSONAL INTELLIGENCE SYSTEM  /  01", color = Muted, fontSize = 8.sp, letterSpacing = 1.5.sp)
                         }
                         StatusPill("LOCAL CORE READY", Green)
@@ -263,7 +263,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage)
-                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to IGIRIS")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to IGRIS")
                             }
                             try { launcher.launch(intent) } catch (_: Exception) {
                                 listening = false
@@ -439,7 +439,7 @@ private fun RoboticCore(listening: Boolean, coreSize: androidx.compose.ui.unit.D
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Default.Memory, null, tint = White, modifier = Modifier.size(43.dp))
                 Spacer(Modifier.height(5.dp))
-                Text(if (listening) "LISTENING" else "IGIRIS", color = White, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text(if (listening) "LISTENING" else "IGRIS", color = White, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                 Text("COMMAND CORE", color = White.copy(alpha = .75f), fontSize = 7.sp, letterSpacing = 2.sp)
             }
         }
