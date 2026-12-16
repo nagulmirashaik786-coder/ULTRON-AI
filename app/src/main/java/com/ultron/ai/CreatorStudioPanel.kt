@@ -540,27 +540,36 @@ fun CreatorStudioPanel(context: Context) {
                 onClick = {
                     val source = selectedVideo
                     val soundtrack = selectedMusic
-                    if (source != null && soundtrack != null && !musicExporting && trimEndMs > trimStartMs) {
+                    if (source != null && (soundtrack != null || voiceUri != null) &&
+                        !voiceRecording && !musicExporting && trimEndMs > trimStartMs) {
                         scope.launch {
                             musicExporting = true
-                            musicMessage = "Mixing original audio with background music…"
+                            musicMessage = if (soundtrack == null) "Mixing original audio with voice-over…" else "Mixing original audio with background music…"
                             runCatching {
                                 UltronMusicMixer.mixAndExport(context, source, soundtrack, trimStartMs, trimEndMs, originalAudioVolume, musicVolume, voiceUri, voiceVolume, VoiceOverTimelineRules.clampOffsetMs(voiceOffsetMs, (trimEndMs - trimStartMs - 1).coerceAtLeast(0)))
                             }.onSuccess {
                                 musicMessage = "Mixed video saved to Movies/IGRIS."
                             }.onFailure { error ->
-                                musicMessage = error.message ?: "Music mix export failed. Try another audio file."
+                                musicMessage = error.message ?: "Audio mix export failed. Try another audio file."
                             }
                             musicExporting = false
                         }
                     }
                 },
-                enabled = selectedMusic != null && durationMs > 1000 &&
+                enabled = (selectedMusic != null || voiceUri != null) && durationMs > 1000 &&
                     trimEndMs > trimStartMs && !voiceRecording && !musicExporting && !exporting,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = StudioRed)
             ) {
-                Text(if (musicExporting) "MIXING AUDIO…" else if (voiceUri != null) "EXPORT VIDEO + MUSIC + VOICE" else "EXPORT VIDEO + MUSIC", fontWeight = FontWeight.Bold)
+                Text(
+                    if (musicExporting) "MIXING AUDIO…"
+                    else when {
+                        selectedMusic != null && voiceUri != null -> "EXPORT VIDEO + MUSIC + VOICE"
+                        selectedMusic != null -> "EXPORT VIDEO + MUSIC"
+                        else -> "EXPORT VIDEO + VOICE-OVER"
+                    },
+                    fontWeight = FontWeight.Bold
+                )
             }
             if (musicMessage.isNotBlank()) {
                 Text(musicMessage, color = StudioMuted, fontSize = 10.sp)
@@ -633,7 +642,7 @@ fun CreatorStudioPanel(context: Context) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM/EXPORT, ORDERED MULTI-CLIP MP4 EXPORT, SRT SUBTITLES AND MUSIC MIX. TIMED SRT CAPTIONS CAN BE BURNED INTO VIDEO. VOICE-OVER RECORDING AND PREVIEW ARE AVAILABLE; MIXED VOICE-OVER EXPORT IS AVAILABLE WITH A MUSIC TRACK.",
+            "AVAILABLE: LOCAL VIDEO PREVIEW, SINGLE-CLIP TRIM/EXPORT, ORDERED MULTI-CLIP MP4 EXPORT, SRT SUBTITLES, BACKGROUND MUSIC MIX AND VOICE-OVER EXPORT WITH OR WITHOUT MUSIC.",
             color = StudioMuted, fontSize = 9.sp
         )
     }
