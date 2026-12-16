@@ -57,6 +57,7 @@ object UltronMusicMixer {
         val output = File(context.cacheDir, "igris_mix_${System.currentTimeMillis()}.mp4")
         if (output.exists()) output.delete()
 
+        try {
         val clipping = MediaItem.ClippingConfiguration.Builder()
             .setStartPositionMs(startMs.toLong())
             .setEndPositionMs(endMs.toLong())
@@ -93,8 +94,8 @@ object UltronMusicMixer {
             // silent WAV item so the narration begins at the requested offset.
             val voiceItems = if (voiceOffsetMs > 0) {
                 val silenceFile = File(context.cacheDir, "igris_voice_gap_${System.currentTimeMillis()}.wav")
-                createSilenceWav(silenceFile, voiceOffsetMs)
                 temporarySilenceFile = silenceFile
+                createSilenceWav(silenceFile, voiceOffsetMs)
                 val silenceItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(silenceFile))).build()
                 listOf(silenceItem, voiceItem)
             } else {
@@ -104,7 +105,6 @@ object UltronMusicMixer {
             Composition.Builder(videoSequence, musicSequence, voiceSequence).build()
         }
 
-        try {
             withContext(Dispatchers.Main.immediate) {
                 suspendCancellableCoroutine<Unit> { continuation ->
                     val transformer = Transformer.Builder(context).build()
