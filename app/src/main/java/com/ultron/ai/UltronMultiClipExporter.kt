@@ -1,5 +1,6 @@
 package com.ultron.ai
 
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -108,6 +109,7 @@ object UltronMultiClipExporter {
                     output.flush()
                 } ?: error("Could not write the combined IGRIS video.")
                 check(source.length() > 0L) { "The rendered IGRIS video is empty." }
+                verifyStoredBytes(resolver, uri, source.length())
                 val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
                 check(resolver.update(uri, ready, null, null) > 0) {
                     "Could not publish the combined IGRIS video to Movies."
@@ -137,5 +139,21 @@ object UltronMultiClipExporter {
                 throw error
             }
         }
+    }
+}
+
+private fun verifyStoredBytes(resolver: ContentResolver, uri: Uri, expectedBytes: Long) {
+    val actualBytes = resolver.openInputStream(uri)?.use { input ->
+        val buffer = ByteArray(8 * 1024)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+        }
+        total
+    } ?: error("Could not verify the combined IGRIS video in Movies.")
+    check(actualBytes == expectedBytes) {
+        "The combined IGRIS video was not saved completely."
     }
 }
