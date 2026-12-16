@@ -1,9 +1,9 @@
-# ULTRON — Persistent Project State
+# IGIRIS — Persistent Project State
 
 This document records verified repository state. Update it after material engineering changes.
 
 ## Product goal
-Native Android personal AI assistant for OnePlus 9 / Android 14, with red-and-black UI, English/Telugu/Hindi voice interaction, creator tools, and user-controlled automation.
+Native Android personal AI assistant for OnePlus 9 / Android 14, with cool electric-blue and midnight-navy UI, English/Telugu/Hindi voice interaction, creator tools, and user-controlled automation.
 
 ## Owner requirements
 - Native Android APK; no website/PWA replacement.
@@ -27,16 +27,16 @@ Native Android personal AI assistant for OnePlus 9 / Android 14, with red-and-bl
 - Workflow runs unit tests and assembleDebug, then uploads test reports and debug APK. This is cloud CI, not physical-device testing.
 
 ## Implemented in the Android project
-- Red/black dashboard and navigation for CORE, AI, TASKS, MEMORY, STUDIO, DOWNLOADS, plus agent/security destinations.
+- IGIRIS-branded cool-blue and midnight-navy dashboard and navigation for CORE, AI, TASKS, MEMORY, STUDIO, DOWNLOADS, plus agent/security destinations.
 - Speech-recognition intent and Android Text-to-Speech foundation.
 - Optional ElevenLabs text-to-speech integration with encrypted API-key storage using Android Keystore; requires the user's own ElevenLabs key and may incur provider charges. STOP cancels in-flight audio requests, and configured voice IDs are validated before being inserted into the provider URL.
 - Hybrid AI/provider configuration foundation; provider credentials are not committed to source.
-- User-initiated direct HTTP/HTTPS media URL downloads through Android DownloadManager, plus share-to-ULTRON entry point. It does not extract protected social-media streams or bypass DRM/paywalls/platform restrictions.
+- User-initiated direct HTTP/HTTPS media URL downloads through Android DownloadManager, plus share-to-IGIRIS entry point. It does not extract protected social-media streams or bypass DRM/paywalls/platform restrictions.
 - Creator Studio: local video import, preview/playback, timeline seek, single-clip trim, multi-clip queue/reordering, MP4 export pipeline, caption preview, SRT export, single-caption and timed-SRT caption burn-in, background music mix, original/music volume controls, AAC voice-over recording/preview/delete, and voice-over/music/video mix pipeline.
 - Local specialist mission planner. This creates a proposed work plan; it is not a set of independently running cloud agents.
 - Security-lab scope validation for a single hostname/IPv4 address and written authorization confirmation. This is a scope gate only; it does not run scans or exploits.
 
-## Latest verified CI (2026-12-15)
+## Previously verified CI (2026-12-15)
 - Branch: feature/hermes-integration-plan
 - Commit: 0a6350462efd67c0c5e3c8bc52bb92418010b0cc
 - Workflow run: https://github.com/nagulmirashaik786-coder/ULTRON-AI/actions/runs/49591597678
@@ -47,7 +47,7 @@ Native Android personal AI assistant for OnePlus 9 / Android 14, with red-and-bl
 - CI workflow now retries transient dependency/network failures (HTTP 429/502/503/504 and common connection timeouts) up to three attempts; deterministic code failures are not retried.
 - The APK has not yet been installed or tested on the owner's OnePlus 9. Media3 export behavior, microphone permission flow, and actual device playback remain unverified on hardware.
 
-## Important limitations / not yet complete
+## Latest CI and validation status (2026-12-16)\n- Agent coordinator display interpolation fix: commit 7a15f43293ae794a07f636bfac5b9bc785470fef; CI run 49727098334 completed successfully.\n- Agent planner unit tests strengthened: commit 3dcf3ef50197ab3ca6559d3d024a18528ff37ec8; CI run 49727352981 queued at last check.\n- The successful CI run validates the prior code revision; the latest test additions require their own CI pass.\n- IGIRIS branding and blue theme changes are committed on the active feature branch.\n\n## Important limitations / not yet complete
 - No verified always-on wake-word service. Android background execution and battery restrictions must be addressed before claiming this.
 - Voice-over currently mixes from the start of the export; timeline offset/synchronization UI is not implemented.
 - Advanced timeline editing (per-clip trim, transitions, multi-track positioning) remains incomplete.
