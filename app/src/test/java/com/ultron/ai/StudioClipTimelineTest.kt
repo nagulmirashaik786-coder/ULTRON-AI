@@ -29,6 +29,12 @@ class StudioClipTimelineTest {
         assertEquals(listOf(0L, 800L, 1800L), StudioClipTimeline.trimmedStartTimes(clips))
     }
 
+    @Test fun rejectsTrimEndBeyondOriginalSourceDuration() {
+        assertThrows(IllegalArgumentException::class.java) {
+            StudioClipTimeline.validateTrim(1_000L, 200L, 1_500L)
+        }
+    }
+
     @Test fun rejectsTrimmedTimelineDurationOverflow() {
         assertThrows(IllegalArgumentException::class.java) {
             StudioClipTimeline.trimmedDuration(
