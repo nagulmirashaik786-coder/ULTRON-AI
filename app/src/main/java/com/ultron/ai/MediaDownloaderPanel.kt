@@ -47,7 +47,7 @@ fun MediaDownloaderPanel(context: Context, initialUrl: String? = null, onUrlLoad
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "Download directly accessible videos, audio and images to Downloads/ULTRON.",
+            "Download directly accessible videos, audio and images to Downloads/IGRIS.",
             color = DownloaderMuted,
             fontSize = 10.sp
         )
@@ -94,7 +94,7 @@ fun MediaDownloaderPanel(context: Context, initialUrl: String? = null, onUrlLoad
         Text(message, color = if (queued) Color(0xFF5FE0A0) else DownloaderMuted, fontSize = 10.sp)
         Spacer(Modifier.height(10.dp))
         Text(
-            "Note: Use a direct downloadable file link. A social-media post URL may not be a file link. ULTRON will not bypass DRM, private-account access, paywalls or download restrictions.",
+            "Note: Use a direct downloadable file link. A social-media post URL may not be a file link. IGRIS will not bypass DRM, private-account access, paywalls or download restrictions.",
             color = DownloaderMuted,
             fontSize = 9.sp
         )

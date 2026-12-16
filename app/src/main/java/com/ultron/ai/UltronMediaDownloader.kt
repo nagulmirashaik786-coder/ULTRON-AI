@@ -25,16 +25,16 @@ object UltronMediaDownloader {
         val safeName = suggestedName
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
             .take(120)
-            .ifBlank { "ultron_media_${System.currentTimeMillis()}" }
-            .let { if (it == "." || it == "..") "ultron_media_${System.currentTimeMillis()}" else it }
+            .ifBlank { "igris_media_${System.currentTimeMillis()}" }
+            .let { if (it == "." || it == "..") "igris_media_${System.currentTimeMillis()}" else it }
 
         val request = DownloadManager.Request(Uri.parse(cleanUrl))
             .setTitle(safeName)
-            .setDescription("ULTRON media download • Downloads/ULTRON")
+            .setDescription("IGRIS media download • Downloads/IGRIS")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "ULTRON/$safeName")
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "IGRIS/$safeName")
 
         if (!mimeType.isNullOrBlank()) request.setMimeType(mimeType)
 
