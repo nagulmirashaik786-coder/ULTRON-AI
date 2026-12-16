@@ -2,7 +2,7 @@ package com.ultron.ai
 
 /** Pure timeline rules for a user-ordered multi-clip edit queue. */
 data class StudioClipEntry(val id: String, val durationMs: Long)
-
+data class StudioClipTrim(val id: String, val startMs: Long, val endMs: Long)
 data class StudioClipSelection(val uri: android.net.Uri, val startMs: Long, val endMs: Long)
 
 object StudioClipTimeline {
@@ -11,10 +11,7 @@ object StudioClipTimeline {
         require(entries.all { it.id.isNotBlank() }) { "Every clip must have an identifier." }
         require(entries.all { it.durationMs > 0L }) { "Every clip must have a positive duration." }
         require(entries.map { it.id }.distinct().size == entries.size) { "A clip cannot appear twice in the same timeline." }
-        return entries.fold(0L) { total, clip ->
-            require(Long.MAX_VALUE - total >= clip.durationMs) { "The combined timeline is too long." }
-            total + clip.durationMs
-        }
+        return entries.fold(0L) { total, clip -> addDuration(total, clip.durationMs) }
     }
 
     fun validateTrim(durationMs: Long, startMs: Long, endMs: Long): Long {
@@ -25,22 +22,21 @@ object StudioClipTimeline {
         return endMs - startMs
     }
 
-    fun trimmedDuration(clips: List<StudioClipSelection>): Long {
+    fun trimmedDuration(clips: List<StudioClipTrim>): Long {
         require(clips.isNotEmpty()) { "Add at least one video clip." }
-        require(clips.map { it.uri }.distinct().size == clips.size) { "A clip cannot appear twice in the same timeline." }
+        require(clips.all { it.id.isNotBlank() }) { "Every clip must have an identifier." }
+        require(clips.map { it.id }.distinct().size == clips.size) { "A clip cannot appear twice in the same timeline." }
         return clips.fold(0L) { total, clip ->
-            val duration = validateTrim(clip.endMs, clip.startMs, clip.endMs)
-            require(Long.MAX_VALUE - total >= duration) { "The combined timeline is too long." }
-            total + duration
+            addDuration(total, validateTrim(clip.endMs, clip.startMs, clip.endMs))
         }
     }
 
-    fun trimmedStartTimes(clips: List<StudioClipSelection>): List<Long> {
+    fun trimmedStartTimes(clips: List<StudioClipTrim>): List<Long> {
         trimmedDuration(clips)
         var cursor = 0L
         return clips.map { clip ->
             val start = cursor
-            cursor += validateTrim(clip.endMs, clip.startMs, clip.endMs)
+            cursor = addDuration(cursor, validateTrim(clip.endMs, clip.startMs, clip.endMs))
             start
         }
     }
@@ -50,8 +46,13 @@ object StudioClipTimeline {
         var cursor = 0L
         return entries.map { clip ->
             val start = cursor
-            cursor += clip.durationMs
+            cursor = addDuration(cursor, clip.durationMs)
             start
         }
+    }
+
+    private fun addDuration(total: Long, duration: Long): Long {
+        require(duration >= 0L && Long.MAX_VALUE - total >= duration) { "The combined timeline is too long." }
+        return total + duration
     }
 }
