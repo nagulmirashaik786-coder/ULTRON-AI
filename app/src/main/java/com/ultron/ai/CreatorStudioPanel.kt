@@ -415,7 +415,7 @@ fun CreatorStudioPanel(context: Context) {
             if (voiceMessage.isNotBlank()) Text(voiceMessage, color = StudioMuted, fontSize = 10.sp)
             Text("VOICE-OVER VOLUME  •  ${(voiceVolume * 100).toInt()}%", color = StudioMuted, fontSize = 10.sp)
             Slider(value = voiceVolume, onValueChange = { voiceVolume = it }, valueRange = 0f..1f, enabled = voiceUri != null && !voiceRecording, colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed))
-            Text("VOICE START POSITION  •  ${formatStudioTime(voiceOffsetMs)}", color = StudioMuted, fontSize = 10.sp)
+            Text("VOICE START POSITION  •  ${formatStudioTime(VoiceOverTimelineRules.clampOffsetMs(voiceOffsetMs, (trimEndMs - trimStartMs - 1).coerceAtLeast(0)))}", color = StudioMuted, fontSize = 10.sp)
             Text("Choose when narration begins in the trimmed video. The position is measured from the start of the exported clip.", color = StudioMuted, fontSize = 9.sp)
             Slider(
                 value = voiceOffsetMs.toFloat().coerceIn(0f, (trimEndMs - trimStartMs).coerceAtLeast(0).toFloat()),
