@@ -1,9 +1,9 @@
-# IGIRIS — Personal Command Intelligence
+# IGRIS — Personal Command Intelligence
 
-IGIRIS is a user-controlled native Android personal AI assistant and creator-workflow project.
+IGRIS is a user-controlled native Android personal AI assistant and creator-workflow project.
 
 ## Product direction
-- Cool electric-blue and midnight-navy command interface with IGIRIS launcher branding.
+- Cool electric-blue and midnight-navy command interface with IGRIS launcher branding.
 - English, Telugu, and Hindi interaction foundation.
 - Voice input, Android text-to-speech, and optional ElevenLabs speech.
 - Hybrid local/online AI foundation with encrypted provider-key storage.
