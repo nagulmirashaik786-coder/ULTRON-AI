@@ -32,7 +32,10 @@ object UltronMultiClipExporter {
         // Validate every trim and the aggregate duration before creating a Transformer.
         // This prevents invalid UI state or arithmetic overflow from reaching Media3.
         StudioClipTimeline.trimmedDuration(
-            clips.map { StudioClipTrim(it.uri.toString(), it.startMs, it.endMs) }
+            clips.map { clip ->
+                StudioClipTimeline.validateTrim(clip.sourceDurationMs, clip.startMs, clip.endMs)
+                StudioClipTrim(clip.uri.toString(), clip.startMs, clip.endMs)
+            }
         )
 
         val output = File(context.cacheDir, "igris_sequence_${System.currentTimeMillis()}.mp4")
