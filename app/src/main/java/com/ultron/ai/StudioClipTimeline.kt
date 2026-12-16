@@ -25,6 +25,26 @@ object StudioClipTimeline {
         return endMs - startMs
     }
 
+    fun trimmedDuration(clips: List<StudioClipSelection>): Long {
+        require(clips.isNotEmpty()) { "Add at least one video clip." }
+        require(clips.map { it.uri }.distinct().size == clips.size) { "A clip cannot appear twice in the same timeline." }
+        return clips.fold(0L) { total, clip ->
+            val duration = validateTrim(clip.endMs, clip.startMs, clip.endMs)
+            require(Long.MAX_VALUE - total >= duration) { "The combined timeline is too long." }
+            total + duration
+        }
+    }
+
+    fun trimmedStartTimes(clips: List<StudioClipSelection>): List<Long> {
+        trimmedDuration(clips)
+        var cursor = 0L
+        return clips.map { clip ->
+            val start = cursor
+            cursor += validateTrim(clip.endMs, clip.startMs, clip.endMs)
+            start
+        }
+    }
+
     fun startTimes(entries: List<StudioClipEntry>): List<Long> {
         validate(entries)
         var cursor = 0L
