@@ -77,6 +77,7 @@ object UltronVideoTrimmer {
                     }
                     require(wroteSamples > 0) { "No media samples found in this trim range." }
                     activeMuxer.stop()
+                    activeMuxer.release()
                     muxer = null
                     check(temp.isFile && temp.length() > 0L) {
                         "The video trimmer did not produce a valid MP4 file."
