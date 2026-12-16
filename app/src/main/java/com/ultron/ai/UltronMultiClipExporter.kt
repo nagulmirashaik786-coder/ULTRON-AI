@@ -88,6 +88,9 @@ object UltronMultiClipExporter {
     }
 
     private fun saveToMovies(context: Context, source: File): Uri {
+        check(source.isFile && source.length() > 0L) {
+            "The video renderer did not produce a valid MP4 file."
+        }
         val filename = "IGRIS_SEQUENCE_${System.currentTimeMillis()}.mp4"
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
@@ -102,7 +105,9 @@ object UltronMultiClipExporter {
             try {
                 resolver.openOutputStream(uri)?.use { output ->
                     FileInputStream(source).use { input -> input.copyTo(output) }
+                    output.flush()
                 } ?: error("Could not write the combined IGRIS video.")
+                check(source.length() > 0L) { "The rendered IGRIS video is empty." }
                 val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
                 check(resolver.update(uri, ready, null, null) > 0) {
                     "Could not publish the combined IGRIS video to Movies."
@@ -116,8 +121,21 @@ object UltronMultiClipExporter {
             val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "IGRIS")
             if (!directory.exists() && !directory.mkdirs()) error("Could not create the export folder.")
             val target = File(directory, filename)
-            FileInputStream(source).use { input -> target.outputStream().use { input.copyTo(it) } }
-            Uri.fromFile(target)
+            try {
+                FileInputStream(source).use { input ->
+                    target.outputStream().use { output ->
+                        input.copyTo(output)
+                        output.flush()
+                    }
+                }
+                check(target.isFile && target.length() == source.length()) {
+                    "The combined IGRIS video could not be saved completely."
+                }
+                Uri.fromFile(target)
+            } catch (error: Throwable) {
+                target.delete()
+                throw error
+            }
         }
     }
 }
