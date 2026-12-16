@@ -36,7 +36,17 @@ Official references:
 - https://hermesagent.com/docs/developer-guide/programmatic-integration
 - https://hermesagent.com/docs/developer-guide/acp-internals
 
-IGRIS has not yet launched any of these interfaces on-device. The documented ACP protocol is now the preferred candidate for a future narrow adapter, but implementation must wait until the Hermes process can be installed, launched, kept alive and cancelled reliably on the OnePlus 9.
+IGRIS Android now has a dedicated Hermes Gateway API client. It uses the documented HTTP API rather than attempting to spawn a Termux process from the Android app:
+- `GET /health` and authenticated `GET /v1/capabilities` verify the live server and confirm run submission/status/cancellation support.
+- `POST /v1/runs` submits a mission with an idempotency key and stable IGRIS session ID.
+- `GET /v1/runs/{id}` polls the real run state and captures output/errors.
+- `POST /v1/runs/{id}/stop` requests cancellation.
+- The API key is encrypted using Android Keystore AES-GCM. Remote servers must use HTTPS; cleartext is permitted only for the localhost hostname.
+- The app reports disconnected/failed states instead of showing a false online badge.
+
+The IGRIS Android adapter is source-implemented but has not yet passed cloud CI or a physical OnePlus 9 test. It cannot connect until the Hermes API server is installed, configured and running in Termux. The default server URL is `http://localhost:8642`; the official API server defaults to loopback port 8642. The user enters the API key printed by the setup script in the IGRIS Agents panel.
+
+The setup script `scripts/setup_igris_hermes_agents.sh` provisions 12 named specialist profiles, installs/enables the official `advanced-delegation` plugin, configures profile-based delegation with up to 12 concurrent child agents, enables the Hermes API server, and starts the gateway. The script has not been executed on the phone; its effects are not yet present on the user's device. The profile-routing plugin and cloned profiles share provider credentials and terminal permissions, so they must be reviewed before use.
 
 ## Safe integration design
 1. Do not embed the Hermes Python runtime or package tree inside the Android APK.
@@ -69,4 +79,4 @@ IGRIS has not yet launched any of these interfaces on-device. The documented ACP
 - CI verification and physical-device verification are reported separately.
 
 ## Current decision
-Do not add a speculative network client or modify the current chat path yet. The current upstream Termux warning makes a live Hermes runtime premature. The official ACP contract is documented above; the next implementation step is still the OnePlus 9 runtime compatibility test. Build the adapter only after process launch, ACP request/response, cancellation and restart are proven on-device.
+Do not add a speculative network client or modify the current chat path yet. The Android API adapter and 12-profile provisioning script are now present in the IGRIS branch. The remaining runtime gate is to install a supported Hermes Termux package, run the setup script, verify gateway health and exercise real run/cancel flows on the OnePlus 9. The official guide still labels the current Termux package unreliable; do not bypass that warning or disable package signature checks.
