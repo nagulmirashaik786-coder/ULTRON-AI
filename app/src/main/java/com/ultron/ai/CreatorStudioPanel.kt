@@ -704,7 +704,9 @@ private fun saveStudioSubtitle(context: Context, caption: String, startMs: Int, 
             resolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(subtitle) }
                 ?: error("Could not write subtitle file.")
             val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-            resolver.update(uri, ready, null, null)
+            check(resolver.update(uri, ready, null, null) > 0) {
+                "Could not publish the IGRIS subtitle file to Downloads."
+            }
             "Downloads/IGRIS/$filename"
         } catch (error: Throwable) {
             resolver.delete(uri, null, null)
