@@ -447,7 +447,7 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                 } else if (tab == "STUDIO") {
                     item { CreatorStudioPanel(context) }
                 } else if (tab == "AGENTS") {
-                    item { UltronAgentPanel() }
+                    item { UltronAgentPanel(context) }
                 } else if (tab == "SECURITY") {
                     item { UltronSecurityLabPanel() }
                 } else {
