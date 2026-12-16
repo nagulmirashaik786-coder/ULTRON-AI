@@ -711,6 +711,9 @@ private fun saveStudioSubtitle(context: Context, caption: String, startMs: Int, 
         try {
             resolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(subtitle) }
                 ?: error("Could not write subtitle file.")
+            val stored = resolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: error("Could not verify the saved subtitle file.")
+            check(stored == subtitle) { "The subtitle file was not saved completely." }
             val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             check(resolver.update(uri, ready, null, null) > 0) {
                 "Could not publish the IGRIS subtitle file to Downloads."
@@ -723,7 +726,16 @@ private fun saveStudioSubtitle(context: Context, caption: String, startMs: Int, 
     } else {
         val folder = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "IGRIS")
         if (!folder.exists() && !folder.mkdirs()) error("Could not create subtitle folder.")
-        File(folder, filename).writeText(subtitle, Charsets.UTF_8)
-        folder.absolutePath + "/" + filename
+        val target = File(folder, filename)
+        try {
+            target.writeText(subtitle, Charsets.UTF_8)
+            check(target.isFile && target.readText(Charsets.UTF_8) == subtitle) {
+                "The subtitle file could not be saved completely."
+            }
+            folder.absolutePath + "/" + filename
+        } catch (error: Throwable) {
+            target.delete()
+            throw error
+        }
     }
 }
