@@ -1,4 +1,4 @@
-name: IGIRIS Cloud Build and Self-Check
+name: IGRIS Cloud Build and Self-Check
 
 on:
   pull_request:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: igiris-android-${{ github.ref }}-${{ github.sha }}
+  group: IGRIS-android-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -82,7 +82,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: IGIRIS-test-reports
+          name: IGRIS-test-reports
           path: app/build/test-results/test/**/*.xml
           if-no-files-found: ignore
           retention-days: 14
@@ -90,7 +90,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: IGIRIS-debug-apk
+          name: IGRIS-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -115,7 +115,7 @@ jobs:
           script: |
             const title = `[CI] Build or test failure: ${process.env.FAILED_REF}`;
             const body = [
-              "The automated IGIRIS cloud check failed.",
+              "The automated IGRIS cloud check failed.",
               "",
               `- Ref: ${process.env.FAILED_REF}`,
               `- Commit: ${process.env.FAILED_SHA}`,
