@@ -136,12 +136,12 @@ object UltronMusicMixer {
     }
 
     private fun saveToMovies(context: Context, source: File): Uri {
-        val filename = "ULTRON_MIX_${System.currentTimeMillis()}.mp4"
+        val filename = "IGIRIS_MIX_${System.currentTimeMillis()}.mp4"
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, filename)
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ULTRON")
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/IGIRIS")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val resolver = context.contentResolver
@@ -159,7 +159,7 @@ object UltronMusicMixer {
                 throw error
             }
         } else {
-            val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "ULTRON")
+            val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "IGIRIS")
             if (!directory.exists() && !directory.mkdirs()) error("Could not create the export folder.")
             val target = File(directory, filename)
             FileInputStream(source).use { input -> target.outputStream().use { input.copyTo(it) } }
