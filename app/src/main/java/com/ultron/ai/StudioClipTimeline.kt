@@ -3,6 +3,8 @@ package com.ultron.ai
 /** Pure timeline rules for a user-ordered multi-clip edit queue. */
 data class StudioClipEntry(val id: String, val durationMs: Long)
 
+data class StudioClipSelection(val uri: android.net.Uri, val startMs: Long, val endMs: Long)
+
 object StudioClipTimeline {
     fun validate(entries: List<StudioClipEntry>): Long {
         require(entries.isNotEmpty()) { "Add at least one video clip." }
@@ -13,6 +15,14 @@ object StudioClipTimeline {
             require(Long.MAX_VALUE - total >= clip.durationMs) { "The combined timeline is too long." }
             total + clip.durationMs
         }
+    }
+
+    fun validateTrim(durationMs: Long, startMs: Long, endMs: Long): Long {
+        require(durationMs > 0L) { "Clip duration must be positive." }
+        require(startMs >= 0L && endMs <= durationMs && endMs > startMs) {
+            "Choose a valid trim range for every clip."
+        }
+        return endMs - startMs
     }
 
     fun startTimes(entries: List<StudioClipEntry>): List<Long> {
