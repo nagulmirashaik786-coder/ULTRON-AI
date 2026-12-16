@@ -177,17 +177,20 @@ object HermesAgentClient {
             .putString("api_key_blob", Base64.encodeToString(packed, Base64.NO_WRAP)).commit()
     }
 
-    private fun readSecret(context: Context): String = try {
-        val packed = Base64.decode(
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString("api_key_blob", "").orEmpty(), Base64.NO_WRAP
-        )
-        if (packed.size <= 12) return ""
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, keyStoreSecret(),
-            GCMParameterSpec(128, packed.copyOfRange(0, 12)))
-        String(cipher.doFinal(packed.copyOfRange(12, packed.size)), Charsets.UTF_8)
-    } catch (_: Exception) { "" }
+    private fun readSecret(context: Context): String {
+        return try {
+            val packed = Base64.decode(
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .getString("api_key_blob", "").orEmpty(), Base64.NO_WRAP
+            )
+            if (packed.size <= 12) "" else {
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, keyStoreSecret(),
+                    GCMParameterSpec(128, packed.copyOfRange(0, 12)))
+                String(cipher.doFinal(packed.copyOfRange(12, packed.size)), Charsets.UTF_8)
+            }
+        } catch (_: Exception) { "" }
+    }
 }
 
 object HermesConfigRules {
