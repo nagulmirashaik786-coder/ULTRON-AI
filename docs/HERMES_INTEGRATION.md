@@ -41,12 +41,13 @@ IGRIS Android now has a dedicated Hermes Gateway API client. It uses the documen
 - `POST /v1/runs` submits a mission with an idempotency key and stable IGRIS session ID.
 - `GET /v1/runs/{id}` polls the real run state and captures output/errors.
 - `POST /v1/runs/{id}/stop` requests cancellation.
+- Pending `pending_controls` are surfaced in IGRIS with explicit **Approve once** and **Deny** actions using the documented run-approval endpoint. IGRIS never auto-approves a gated tool action.
 - The API key is encrypted using Android Keystore AES-GCM. Remote servers must use HTTPS; cleartext is permitted only for the localhost hostname.
 - The app reports disconnected/failed states instead of showing a false online badge.
 
 The IGRIS Android adapter is source-implemented but has not yet passed cloud CI or a physical OnePlus 9 test. It cannot connect until the Hermes API server is installed, configured and running in Termux. The default server URL is `http://localhost:8642`; the official API server defaults to loopback port 8642. The user enters the API key printed by the setup script in the IGRIS Agents panel.
 
-The setup script `scripts/setup_igris_hermes_agents.sh` provisions 12 named specialist profiles, installs/enables the official `advanced-delegation` plugin, configures profile-based delegation with up to 12 concurrent child agents, enables the Hermes API server, and starts the gateway. The script has not been executed on the phone; its effects are not yet present on the user's device. The profile-routing plugin and cloned profiles share provider credentials and terminal permissions, so they must be reviewed before use.
+The setup script `scripts/setup_igris_hermes_agents.sh` checks Hermes version (0.22.5+), `hermes doctor` and ACP health; provisions 12 named specialist profiles, installs/enables the official `advanced-delegation` plugin, configures profile-based delegation with up to 12 concurrent child agents, enables the Hermes API server, and starts the gateway. The script keeps the API key in the Termux-only `.env` file with owner-only permissions and prints it for entry into IGRIS. The script has not been executed on the phone; its effects are not yet present on the user's device. The profile-routing plugin and cloned profiles share provider credentials and terminal permissions, so they must be reviewed before use.
 
 ## Safe integration design
 1. Do not embed the Hermes Python runtime or package tree inside the Android APK.
