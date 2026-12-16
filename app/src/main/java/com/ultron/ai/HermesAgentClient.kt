@@ -109,16 +109,18 @@ object HermesAgentClient {
         val approval = controls?.let { array ->
             if (array.length() == 0) null else {
                 val item = array.optJSONObject(0)
-                val requestId = item?.optString("prompt_id").orEmpty()
-                    .ifBlank { item?.optString("request_id").orEmpty() }
-                val generation = item?.optInt("execution_generation", -1) ?: -1
-                if (requestId.isBlank() || generation < 0) null else HermesPendingApproval(
-                    requestId,
-                    generation,
-                    item.optString("description").ifBlank {
-                        item.optString("command").ifBlank { item.optString("tool").ifBlank { "Hermes is waiting for your approval." } }
-                    }
-                )
+                if (item == null) null else {
+                    val requestId = item.optString("prompt_id")
+                        .ifBlank { item.optString("request_id") }
+                    val generation = item.optInt("execution_generation", -1)
+                    if (requestId.isBlank() || generation < 0) null else HermesPendingApproval(
+                        requestId,
+                        generation,
+                        item.optString("description").ifBlank {
+                            item.optString("command").ifBlank { item.optString("tool").ifBlank { "Hermes is waiting for your approval." } }
+                        }
+                    )
+                }
             }
         }
         return HermesRunSnapshot(
