@@ -59,16 +59,20 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var ttsReady = false
     private var pendingFallbackText: String? = null
     private var sharedMediaUrl by mutableStateOf<String?>(null)
+    private var wakeWordTriggered by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sharedMediaUrl = sharedTextUrl(intent)
+        wakeWordTriggered = intent?.getBooleanExtra(WakeWordService.EXTRA_WAKE_COMMAND_READY, false) == true
         tts = TextToSpeech(this, this)
         setContent {
             UltronApp(
                 context = this,
                 sharedUrl = sharedMediaUrl,
                 onSharedUrlConsumed = { sharedMediaUrl = null },
+                wakeWordDetected = wakeWordTriggered,
+                onWakeWordConsumed = { wakeWordTriggered = false },
                 onSpeak = { text ->
                     tts?.stop()
                     UltronVoice.speak(this, text) { message -> speakWithAndroidFallback(text, message) }
@@ -82,6 +86,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         super.onNewIntent(intent)
         setIntent(intent)
         sharedMediaUrl = sharedTextUrl(intent)
+        if (intent.getBooleanExtra(WakeWordService.EXTRA_WAKE_COMMAND_READY, false)) {
+            wakeWordTriggered = true
+        }
     }
 
     private fun sharedTextUrl(intent: Intent?): String? {
@@ -127,7 +134,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 }
 
 @Composable
-private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed: () -> Unit, onSpeak: (String) -> Unit, onStopSpeaking: () -> Unit) {
+private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed: () -> Unit, wakeWordDetected: Boolean, onWakeWordConsumed: () -> Unit, onSpeak: (String) -> Unit, onStopSpeaking: () -> Unit) {
     val prefs = remember { context.getSharedPreferences("ultron_core", Context.MODE_PRIVATE) }
     val tasks = remember {
         mutableStateListOf<UltronTask>().apply {
@@ -231,6 +238,22 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
         }
     }
 
+    LaunchedEffect(wakeWordDetected) {
+        if (wakeWordDetected) {
+            onWakeWordConsumed()
+            listening = true
+            val wakeIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "IGRIS is listening. Speak your command.")
+            }
+            try { launcher.launch(wakeIntent) } catch (_: Exception) {
+                listening = false
+                heard = "VOICE RECOGNITION NOT AVAILABLE"
+            }
+        }
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(primary = Red, background = Void, surface = Panel, onBackground = White, onSurface = White)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF081A32), Void, Color(0xFF070F1E))))) {
             val availableWidth = maxWidth
@@ -302,6 +325,56 @@ private fun UltronApp(context: Context, sharedUrl: String?, onSharedUrlConsumed:
                                 }
                             }
                         }
+                    }
+                }
+                item {
+                    var wakeEnabled by remember {
+                        mutableStateOf(context.getSharedPreferences("igris_wake_word", Context.MODE_PRIVATE).getBoolean("enabled", false))
+                    }
+                    val wakePermissionLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestPermission()
+                    ) { granted ->
+                        if (granted) {
+                            context.getSharedPreferences("igris_wake_word", Context.MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
+                            WakeWordService.start(context)
+                            wakeEnabled = true
+                            heard = "HEY IGRIS WAKE WORD ACTIVE"
+                        } else {
+                            heard = "MICROPHONE PERMISSION REQUIRED FOR WAKE WORD"
+                        }
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(Panel).border(1.dp, RedDim, RoundedCornerShape(14.dp)).padding(14.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.RecordVoiceOver, null, tint = Cyan, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(9.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("HEY IGRIS WAKE WORD", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(if (wakeEnabled) "Foreground microphone listening is enabled" else "Say “Hey IGRIS” to request command capture", color = Muted, fontSize = 9.sp)
+                            }
+                            Switch(
+                                checked = wakeEnabled,
+                                onCheckedChange = { enable ->
+                                    if (enable) {
+                                        if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                            context.getSharedPreferences("igris_wake_word", Context.MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
+                                            WakeWordService.start(context)
+                                            wakeEnabled = true
+                                            heard = "HEY IGRIS WAKE WORD ACTIVE"
+                                        } else wakePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+                                    } else {
+                                        WakeWordService.stop(context)
+                                        context.getSharedPreferences("igris_wake_word", Context.MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+                                        wakeEnabled = false
+                                        heard = "WAKE WORD LISTENING STOPPED"
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(checkedThumbColor = Cyan, checkedTrackColor = RedDim)
+                            )
+                        }
+                        Text("Uses Android speech recognition with offline mode requested where supported. A persistent notification stays visible while listening.", color = Muted, fontSize = 9.sp)
                     }
                 }
                 item { SectionHeading("COMMAND DECK", "01  /  04") }
