@@ -21,6 +21,7 @@ This file records verified implementation state and separates source presence, c
 ## Implemented source features
 - IGRIS cool-blue/midnight-navy dashboard; CORE, AI, TASKS, MEMORY, STUDIO and DOWNLOADS navigation; AGENTS and SECURITY panels reachable from dashboard modules.
 - Android speech-recognition hand-off and Text-to-Speech foundation.
+- A user-controlled “Hey IGRIS” foreground wake-word listener has been added; CI passed on commit `e947c21`, but wake-word reliability/background/battery behavior is not yet tested on the physical OnePlus 9.
 - Optional ElevenLabs TTS with encrypted API-key storage, configured voice-ID validation, STOP cancellation and Android TTS fallback. ElevenLabs requires the owner's key and may incur usage charges.
 - English, Telugu-transliterated and Hindi-transliterated local task commands: add, complete, delete, list and clear completed.
 - Hybrid AI/provider configuration foundation; no provider credentials committed.
@@ -40,14 +41,14 @@ This file records verified implementation state and separates source presence, c
 - Newer commit `b13e70898c42c43bd65489827d44a614daffe087` adds Creator Studio preview cleanup; its CI must pass before it is considered verified.
 
 ## Not implemented or not yet verified
-- No verified always-on wake-word foreground service.
+- Wake-word service source and cloud build are present; physical-device validation is still pending.
 - No genuine crossfade transitions in current Media3 Composition sequence export.
 - Advanced multi-track editing and track compositing are incomplete.
 - YouTube/Instagram OAuth, channel management, analytics integration and publishing are incomplete.
 - No autonomous cloud multi-agent execution; current agent feature is a local planner.
 - Security module is not a professional penetration-testing suite.
 - No iOS build exists.
-- Hermes is not embedded or connected. Android Termux/Hermes reliability and background execution are compatibility blockers until verified on the target device.
+- Hermes is not embedded or connected. The current official Termux guide still marks the Android package broken/unreliable and documents canary-only packaging; ACP stdio JSON-RPC is the documented integration candidate, but Android process lifecycle and ACP operation must pass on the OnePlus 9 before a Kotlin adapter is built.
 - No physical OnePlus 9 tests yet: Media3 rendering, audio synchronization, microphone permission flow and lifecycle behavior remain unverified.
 
 ## Next engineering priorities
@@ -58,7 +59,7 @@ This file records verified implementation state and separates source presence, c
 5. Implement official YouTube APIs only after owner approval and supported OAuth/account setup.
 6. Advance agent execution only with bounded concurrency, cancellation, tool permissions, audit history and truthful runtime status.
 7. Expand safe security-learning labs with explicit scope, allowlists, rate limits, cancellation and audit history.
-8. Implement Hermes adapter only after the official stable Termux package and ACP lifecycle pass on-device.
+8. Validate the official Hermes Termux package, process lifecycle and documented ACP stdio request/response/cancellation on-device; only then implement the Kotlin adapter.
 
 ## Engineering and safety principles
 - Never claim a feature works until built and tested; label CI-only vs device-tested.
