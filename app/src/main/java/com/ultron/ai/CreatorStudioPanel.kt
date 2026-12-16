@@ -63,7 +63,6 @@ fun CreatorStudioPanel(context: Context) {
     var captionText by remember { mutableStateOf("") }
     var subtitleMessage by remember { mutableStateOf("") }
     var captionExporting by remember { mutableStateOf(false) }
-    val exportInProgress = exporting || musicExporting || multiClipExporting || captionExporting
     var captionExportMessage by remember { mutableStateOf("") }
     var timedSrt by remember { mutableStateOf("1\n00:00:00,000 --> 00:00:02,500\nYour first caption\n\n2\n00:00:02,500 --> 00:00:05,000\nYour next caption") }
     var selectedMusic by remember { mutableStateOf<Uri?>(null) }
@@ -77,6 +76,7 @@ fun CreatorStudioPanel(context: Context) {
     var voiceUri by remember { mutableStateOf<Uri?>(null) }
     var voiceMessage by remember { mutableStateOf("") }
     var voicePreviewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    val exportInProgress = exporting || musicExporting || multiClipExporting || captionExporting
     val voiceRecorder = remember { UltronVoiceRecorder(context) }
     val voicePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -197,12 +197,12 @@ fun CreatorStudioPanel(context: Context) {
             clipQueue.forEachIndexed { index, uri ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("${index + 1}. ${uri.lastPathSegment ?: "Video clip"}", color = StudioMuted, fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                    TextButton(onClick = { if (index > 0) { val item = clipQueue.removeAt(index); clipQueue.add(index - 1, item) } }, enabled = !multiClipExporting) { Text("↑", color = StudioWhite) }
-                    TextButton(onClick = { if (index < clipQueue.lastIndex) { val item = clipQueue.removeAt(index); clipQueue.add(index + 1, item) } }, enabled = !multiClipExporting) { Text("↓", color = StudioWhite) }
+                    TextButton(onClick = { if (index > 0) { val item = clipQueue.removeAt(index); clipQueue.add(index - 1, item) } }, enabled = !exportInProgress) { Text("↑", color = StudioWhite) }
+                    TextButton(onClick = { if (index < clipQueue.lastIndex) { val item = clipQueue.removeAt(index); clipQueue.add(index + 1, item) } }, enabled = !exportInProgress) { Text("↓", color = StudioWhite) }
                     TextButton(onClick = {
                         clipQueue.removeAt(index)
                         clipDurations.remove(uri); clipTrimStarts.remove(uri); clipTrimEnds.remove(uri)
-                    }, enabled = !multiClipExporting) { Text("×", color = StudioRed) }
+                    }, enabled = !exportInProgress) { Text("×", color = StudioRed) }
                 }
                 val clipDuration = clipDurations[uri] ?: 0L
                 val start = clipTrimStarts[uri] ?: 0L
@@ -212,7 +212,7 @@ fun CreatorStudioPanel(context: Context) {
                     Text("START", color = StudioMuted, fontSize = 9.sp)
                     Slider(value = start.toFloat().coerceIn(0f, clipDuration.toFloat()), onValueChange = { value ->
                         clipTrimStarts[uri] = value.toLong().coerceAtMost((end - 500L).coerceAtLeast(0L))
-                    }, valueRange = 0f..clipDuration.toFloat(), enabled = !multiClipExporting, colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed))
+                    }, valueRange = 0f..clipDuration.toFloat(), enabled = !exportInProgress, colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed))
                     Text("END", color = StudioMuted, fontSize = 9.sp)
                     Slider(value = end.toFloat().coerceIn(0f, clipDuration.toFloat()), onValueChange = { value ->
                         clipTrimEnds[uri] = value.toLong().coerceAtLeast((start + 500L).coerceAtMost(clipDuration))
@@ -245,7 +245,7 @@ fun CreatorStudioPanel(context: Context) {
                     )
                 }
             }
-            TextButton(onClick = { clipQueue.clear(); clipDurations.clear(); clipTrimStarts.clear(); clipTrimEnds.clear(); clipQueueMessage = "Clip queue cleared." }, enabled = !multiClipExporting) { Text("CLEAR QUEUE", color = StudioRed) }
+            TextButton(onClick = { clipQueue.clear(); clipDurations.clear(); clipTrimStarts.clear(); clipTrimEnds.clear(); clipQueueMessage = "Clip queue cleared." }, enabled = !exportInProgress) { Text("CLEAR QUEUE", color = StudioRed) }
         } else {
             Text("No clips queued yet.", color = StudioMuted, fontSize = 10.sp)
         }
@@ -593,7 +593,7 @@ fun CreatorStudioPanel(context: Context) {
                 value = trimEndMs.toFloat().coerceIn(0f, durationMs.toFloat()),
                 onValueChange = { trimEndMs = it.toInt().coerceAtLeast((trimStartMs + 500).coerceAtMost(durationMs)) },
                 valueRange = 0f..durationMs.coerceAtLeast(1).toFloat(),
-                enabled = durationMs > 1000,
+                enabled = durationMs > 1000 && !exportInProgress,
                 colors = SliderDefaults.colors(thumbColor = StudioRed, activeTrackColor = StudioRed)
             )
             Button(
