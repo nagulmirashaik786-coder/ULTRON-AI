@@ -62,6 +62,7 @@ fun CreatorStudioPanel(context: Context) {
     var exportMessage by remember { mutableStateOf("") }
     var captionText by remember { mutableStateOf("") }
     var subtitleMessage by remember { mutableStateOf("") }
+    var subtitleExporting by remember { mutableStateOf(false) }
     var captionExporting by remember { mutableStateOf(false) }
     var captionExportMessage by remember { mutableStateOf("") }
     var timedSrt by remember { mutableStateOf("1\n00:00:00,000 --> 00:00:02,500\nYour first caption\n\n2\n00:00:02,500 --> 00:00:05,000\nYour next caption") }
@@ -76,7 +77,7 @@ fun CreatorStudioPanel(context: Context) {
     var voiceUri by remember { mutableStateOf<Uri?>(null) }
     var voiceMessage by remember { mutableStateOf("") }
     var voicePreviewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
-    val exportInProgress = exporting || musicExporting || multiClipExporting || captionExporting
+    val exportInProgress = exporting || musicExporting || multiClipExporting || captionExporting || subtitleExporting
     val voiceRecorder = remember { UltronVoiceRecorder(context) }
     val voicePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -390,19 +391,26 @@ fun CreatorStudioPanel(context: Context) {
             )
             OutlinedButton(
                 onClick = {
-                    scope.launch {
-                        subtitleMessage = "Exporting subtitle file…"
-                        subtitleMessage = runCatching {
-                            withContext(Dispatchers.IO) {
-                                saveStudioSubtitle(context, captionText, trimStartMs, trimEndMs)
+                    if (!subtitleExporting && !exportInProgress) {
+                        scope.launch {
+                            subtitleExporting = true
+                            subtitleMessage = "Exporting subtitle file…"
+                            try {
+                                val saved = withContext(Dispatchers.IO) {
+                                    saveStudioSubtitle(context, captionText, trimStartMs, trimEndMs)
+                                }
+                                subtitleMessage = "SRT saved: $saved"
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Throwable) {
+                                subtitleMessage = error.message ?: "Subtitle export failed."
+                            } finally {
+                                subtitleExporting = false
                             }
-                        }.fold(
-                            onSuccess = { "SRT saved: $it" },
-                            onFailure = { it.message ?: "Subtitle export failed." }
-                        )
+                        }
                     }
                 },
-                enabled = captionText.isNotBlank() && trimEndMs > trimStartMs && !exportInProgress,
+                enabled = captionText.isNotBlank() && trimEndMs > trimStartMs && !exportInProgress && !subtitleExporting,
                 modifier = Modifier.fillMaxWidth(),
                 border = androidx.compose.foundation.BorderStroke(1.dp, StudioRed)
             ) { Text("EXPORT SRT SUBTITLE", color = StudioWhite, fontWeight = FontWeight.Bold) }
