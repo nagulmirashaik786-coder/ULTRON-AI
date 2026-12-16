@@ -31,7 +31,7 @@ object UltronMultiClipExporter {
         require(clips.isNotEmpty()) { "Add at least one video clip." }
         require(clips.distinct().size == clips.size) { "A clip cannot appear twice in the export queue." }
 
-        val output = File(context.cacheDir, "ultron_sequence_${System.currentTimeMillis()}.mp4")
+        val output = File(context.cacheDir, "igris_sequence_${System.currentTimeMillis()}.mp4")
         if (output.exists()) output.delete()
 
         val items = clips.map { uri ->
@@ -76,21 +76,21 @@ object UltronMultiClipExporter {
     }
 
     private fun saveToMovies(context: Context, source: File): Uri {
-        val filename = "ULTRON_SEQUENCE_${System.currentTimeMillis()}.mp4"
+        val filename = "IGRIS_SEQUENCE_${System.currentTimeMillis()}.mp4"
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, filename)
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ULTRON")
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/IGRIS")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                ?: error("Could not create the combined video.")
+                ?: error("Could not create the combined IGRIS video.")
             try {
                 resolver.openOutputStream(uri)?.use { output ->
                     FileInputStream(source).use { input -> input.copyTo(output) }
-                } ?: error("Could not write the combined video.")
+                } ?: error("Could not write the combined IGRIS video.")
                 val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
                 resolver.update(uri, ready, null, null)
                 uri
@@ -99,7 +99,7 @@ object UltronMultiClipExporter {
                 throw error
             }
         } else {
-            val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "ULTRON")
+            val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "IGRIS")
             if (!directory.exists() && !directory.mkdirs()) error("Could not create the export folder.")
             val target = File(directory, filename)
             FileInputStream(source).use { input -> target.outputStream().use { input.copyTo(it) } }
