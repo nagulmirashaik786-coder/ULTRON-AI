@@ -35,7 +35,7 @@ object UltronMusicMixer {
     suspend fun mixAndExport(
         context: Context,
         videoUri: Uri,
-        musicUri: Uri,
+        musicUri: Uri?,
         startMs: Int,
         endMs: Int,
         originalAudioVolume: Float,
@@ -45,7 +45,8 @@ object UltronMusicMixer {
         voiceOffsetMs: Int = 0
     ): Uri = withContext(Dispatchers.IO) {
         require(startMs >= 0 && endMs > startMs) { "Choose a valid trim range." }
-        require(hasAudio(context, musicUri)) { "The selected music file has no readable audio track." }
+        require(musicUri != null || voiceUri != null) { "Select background music or record a voice-over." }
+        if (musicUri != null) require(hasAudio(context, musicUri)) { "The selected music file has no readable audio track." }
         if (voiceUri != null) {
             require(hasAudio(context, voiceUri)) { "The recorded voice-over has no readable audio track." }
             require(voiceOffsetMs in 0 until (endMs - startMs)) {
@@ -65,18 +66,19 @@ object UltronMusicMixer {
         val videoItem = EditedMediaItem.Builder(
             MediaItem.Builder().setUri(videoUri).setClippingConfiguration(clipping).build()
         ).setEffects(volumeEffects(originalAudioVolume)).build()
-        val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(musicUri))
-            .setEffects(volumeEffects(musicVolume))
-            .build()
-
         // Media3 1.8.x uses the Builder(List) constructor; the static factory
         // helpers were introduced in a later release.
         val videoSequence = EditedMediaItemSequence.Builder(listOf(videoItem)).build()
-        val musicSequence = EditedMediaItemSequence.Builder(listOf(musicItem))
-            .setIsLooping(true)
-            .build()
+        val musicSequence = musicUri?.let { source ->
+            val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(source))
+                .setEffects(volumeEffects(musicVolume))
+                .build()
+            EditedMediaItemSequence.Builder(listOf(musicItem))
+                .setIsLooping(true)
+                .build()
+        }
         val composition = if (voiceUri == null) {
-            Composition.Builder(videoSequence, musicSequence).build()
+            Composition.Builder(videoSequence, requireNotNull(musicSequence)).build()
         } else {
             val exportDurationMs = endMs - startMs
             val availableVoiceMs = VoiceOverTimelineRules.availableVoiceDurationMs(exportDurationMs, voiceOffsetMs, Long.MAX_VALUE)
@@ -102,7 +104,11 @@ object UltronMusicMixer {
                 listOf(voiceItem)
             }
             val voiceSequence = EditedMediaItemSequence.Builder(voiceItems).build()
-            Composition.Builder(videoSequence, musicSequence, voiceSequence).build()
+            if (musicSequence != null) {
+                Composition.Builder(videoSequence, musicSequence, voiceSequence).build()
+            } else {
+                Composition.Builder(videoSequence, voiceSequence).build()
+            }
         }
 
             withContext(Dispatchers.Main.immediate) {
